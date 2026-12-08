@@ -484,7 +484,7 @@
       if (!rule.refs.includes(ref) || isNaN(num)) return;
       if (rule.type === 'databars') {
         const pct = Math.max(4, Math.min(100, ((num - rule.min) / (rule.max - rule.min || 1)) * 100));
-        css += `background: linear-gradient(90deg, rgba(124,107,255,0.34) ${pct}%, transparent ${pct}%);`;
+        css += `background: linear-gradient(90deg, rgba(78,147,237,0.34) ${pct}%, transparent ${pct}%);`;
       } else if (rule.type === 'heat') {
         const ratio = Math.max(0, Math.min(1, (num - rule.min) / (rule.max - rule.min || 1)));
         const hue = Math.round(ratio * 120); // 0 red -> 120 green
@@ -606,7 +606,7 @@
       return;
     }
     const W = 520, H = 230, pad = 32, maxV = Math.max(...values, 1);
-    const colors = ['#7c6bff', '#4ade80', '#60a5fa', '#facc15', '#d97757', '#c084fc'];
+    const colors = ['#4e93ed', '#4ade80', '#38bdf8', '#facc15', '#d97757', '#c084fc'];
 
     if (currentChartType === 'bar') {
       const bw = Math.max(14, (W - pad * 2) / values.length - 10);
@@ -626,8 +626,8 @@
         return { x, y, v, l: labels[i] };
       });
       const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
-      const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#7c6bff" stroke="#f2f0eb" stroke-width="1.5" /><text x="${p.x}" y="${p.y - 8}" text-anchor="middle" fill="#f2f0eb" font-size="10">${p.v}</text>`).join('');
-      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#7c6bff" stroke-width="2.5" points="${poly}" />${dots}</svg>`;
+      const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#4e93ed" stroke="#f2f0eb" stroke-width="1.5" /><text x="${p.x}" y="${p.y - 8}" text-anchor="middle" fill="#f2f0eb" font-size="10">${p.v}</text>`).join('');
+      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#4e93ed" stroke-width="2.5" points="${poly}" />${dots}</svg>`;
     } else {
       const total = values.reduce((a, b) => a + Math.max(0, b), 0) || 1;
       let startAng = -Math.PI / 2;

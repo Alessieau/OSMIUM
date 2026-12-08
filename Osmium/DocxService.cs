@@ -62,7 +62,7 @@ public static class DocxService
                     "h1" => "<w:pStyle w:val=\"Heading1\"/>",
                     "h2" => "<w:pStyle w:val=\"Heading2\"/>",
                     "h3" => "<w:pStyle w:val=\"Heading3\"/>",
-                    "blockquote" => "<w:ind w:left=\"480\"/><w:pBdr><w:left w:val=\"single\" w:sz=\"12\" w:space=\"8\" w:color=\"7C6BFF\"/></w:pBdr>",
+                    "blockquote" => "<w:ind w:left=\"480\"/><w:pBdr><w:left w:val=\"single\" w:sz=\"12\" w:space=\"8\" w:color=\"4E93ED\"/></w:pBdr>",
                     "pre" => "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F4F4F6\"/>",
                     _ => ""
                 };
@@ -300,14 +300,132 @@ public static class DocxService
         return sb.Length > 0 ? sb.ToString() : "<w:r><w:t/></w:r>";
     }
 
+    private static string? CssBgToHex(string attrs, bool isHeader)
+    {
+        var rgba = Regex.Match(attrs, @"background(?:-color)?\s*:\s*rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)", RegexOptions.IgnoreCase);
+        if (rgba.Success)
+        {
+            double a = rgba.Groups[4].Success && double.TryParse(rgba.Groups[4].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var av) ? Math.Clamp(av, 0, 1) : 1.0;
+            int r = (int)Math.Round(int.Parse(rgba.Groups[1].Value) * a + 255 * (1 - a));
+            int g = (int)Math.Round(int.Parse(rgba.Groups[2].Value) * a + 255 * (1 - a));
+            int b = (int)Math.Round(int.Parse(rgba.Groups[3].Value) * a + 255 * (1 - a));
+            return $"{Math.Clamp(r, 0, 255):X2}{Math.Clamp(g, 0, 255):X2}{Math.Clamp(b, 0, 255):X2}";
+        }
+        var hex = Regex.Match(attrs, @"background(?:-color)?\s*:\s*#([0-9a-f]{6})\b", RegexOptions.IgnoreCase);
+        if (hex.Success) return hex.Groups[1].Value.ToUpperInvariant();
+        return isHeader ? "F2F1F6" : null;
+    }
+
     private static string BuildWordTable(string tableInner)
     {
-        var sb = new StringBuilder("<w:tbl><w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/><w:left w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/><w:right w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"CCCCCC\"/></w:tblBorders></w:tblPr>");
-        foreach (Match tr in Regex.Matches(tableInner, @"<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        var trMatches = Regex.Matches(tableInner, @"<tr([^>]*)>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        if (trMatches.Count == 0) return "";
+
+        var colPcts = new System.Collections.Generic.List<double>();
+        foreach (Match col in Regex.Matches(tableInner, @"<col\b[^>]*width\s*:\s*([\d.]+)%", RegexOptions.IgnoreCase))
+        {
+            if (double.TryParse(col.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pct))
+                colPcts.Add(pct);
+        }
+
+        int numCols = colPcts.Count;
+        var parsedRows = new System.Collections.Generic.List<(int? heightPx, System.Collections.Generic.List<(bool isTh, int cs, int rs, string? fill, string? align, string body)> cells)>();
+        foreach (Match tr in trMatches)
+        {
+            int? hPx = null;
+            var hm = Regex.Match(tr.Groups[1].Value, @"height\s*:\s*(\d+)px", RegexOptions.IgnoreCase);
+            if (hm.Success && int.TryParse(hm.Groups[1].Value, out var hp)) hPx = hp;
+
+            var rowCells = new System.Collections.Generic.List<(bool, int, int, string?, string?, string)>();
+            int colSum = 0;
+            foreach (Match td in Regex.Matches(tr.Groups[2].Value, @"<(td|th)([^>]*)>(.*?)</\1>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+            {
+                bool isTh = td.Groups[1].Value.Equals("th", StringComparison.OrdinalIgnoreCase);
+                string attrs = td.Groups[2].Value;
+                int cs = 1, rs = 1;
+                var csm = Regex.Match(attrs, @"colspan\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase);
+                if (csm.Success && int.TryParse(csm.Groups[1].Value, out var csv)) cs = Math.Max(1, csv);
+                var rsm = Regex.Match(attrs, @"rowspan\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase);
+                if (rsm.Success && int.TryParse(rsm.Groups[1].Value, out var rsv)) rs = Math.Max(1, rsv);
+                string? align = null;
+                var alm = Regex.Match(attrs, @"text-align\s*:\s*(left|center|right)", RegexOptions.IgnoreCase);
+                if (alm.Success) align = alm.Groups[1].Value.ToLowerInvariant();
+                rowCells.Add((isTh, cs, rs, CssBgToHex(attrs, isTh), align, td.Groups[3].Value));
+                colSum += cs;
+            }
+            numCols = Math.Max(numCols, colSum);
+            parsedRows.Add((hPx, rowCells));
+        }
+
+        if (numCols <= 0) return "";
+        if (colPcts.Count != numCols)
+        {
+            colPcts.Clear();
+            for (int i = 0; i < numCols; i++) colPcts.Add(100.0 / numCols);
+        }
+        double pctSum = 0;
+        foreach (var p in colPcts) pctSum += p;
+        if (pctSum <= 0) pctSum = 100;
+
+        var sb = new StringBuilder("<w:tbl><w:tblPr>");
+        sb.Append("<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblLayout w:type=\"fixed\"/>");
+        sb.Append("<w:tblBorders><w:top w:val=\"single\" w:sz=\"6\" w:color=\"C6C4CE\"/><w:left w:val=\"single\" w:sz=\"6\" w:color=\"C6C4CE\"/><w:bottom w:val=\"single\" w:sz=\"6\" w:color=\"C6C4CE\"/><w:right w:val=\"single\" w:sz=\"6\" w:color=\"C6C4CE\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"DCD9E0\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"DCD9E0\"/></w:tblBorders>");
+        sb.Append("<w:tblCellMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:left w:w=\"140\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/><w:right w:w=\"140\" w:type=\"dxa\"/></w:tblCellMar>");
+        sb.Append("</w:tblPr><w:tblGrid>");
+        for (int i = 0; i < numCols; i++)
+        {
+            int dxa = Math.Max(400, (int)Math.Round((colPcts[i] / pctSum) * 9600));
+            sb.Append($"<w:gridCol w:w=\"{dxa}\"/>");
+        }
+        sb.Append("</w:tblGrid>");
+
+        var vMerges = new System.Collections.Generic.Dictionary<int, (int rem, int cs, string? fill)>();
+        foreach (var row in parsedRows)
         {
             sb.Append("<w:tr>");
-            foreach (Match td in Regex.Matches(tr.Groups[1].Value, @"<(td|th)[^>]*>(.*?)</\1>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
-                sb.Append($"<w:tc><w:p>{BuildRuns(td.Groups[2].Value, 22, td.Groups[1].Value.Equals("th", StringComparison.OrdinalIgnoreCase))}</w:p></w:tc>");
+            if (row.heightPx.HasValue)
+                sb.Append($"<w:trPr><w:trHeight w:val=\"{row.heightPx.Value * 15}\" w:hRule=\"atLeast\"/></w:trPr>");
+
+            int col = 0;
+            int idx = 0;
+            while (col < numCols)
+            {
+                if (vMerges.TryGetValue(col, out var vm))
+                {
+                    double spanPct = 0;
+                    for (int k = 0; k < vm.cs && col + k < numCols; k++) spanPct += (colPcts[col + k] / pctSum) * 5000.0;
+                    sb.Append("<w:tc><w:tcPr>");
+                    sb.Append($"<w:tcW w:w=\"{Math.Max(100, (int)Math.Round(spanPct))}\" w:type=\"pct\"/>");
+                    if (vm.cs > 1) sb.Append($"<w:gridSpan w:val=\"{vm.cs}\"/>");
+                    sb.Append("<w:vMerge/>");
+                    if (vm.fill != null) sb.Append($"<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{vm.fill}\"/>");
+                    sb.Append("<w:vAlign w:val=\"top\"/></w:tcPr><w:p/></w:tc>");
+                    if (vm.rem <= 1) vMerges.Remove(col);
+                    else vMerges[col] = (vm.rem - 1, vm.cs, vm.fill);
+                    col += vm.cs;
+                    continue;
+                }
+
+                if (idx >= row.cells.Count) break;
+                var cell = row.cells[idx++];
+                double cPct = 0;
+                for (int k = 0; k < cell.cs && col + k < numCols; k++) cPct += (colPcts[col + k] / pctSum) * 5000.0;
+
+                sb.Append("<w:tc><w:tcPr>");
+                sb.Append($"<w:tcW w:w=\"{Math.Max(100, (int)Math.Round(cPct))}\" w:type=\"pct\"/>");
+                if (cell.cs > 1) sb.Append($"<w:gridSpan w:val=\"{cell.cs}\"/>");
+                if (cell.rs > 1)
+                {
+                    sb.Append("<w:vMerge w:val=\"restart\"/>");
+                    vMerges[col] = (cell.rs - 1, cell.cs, cell.fill);
+                }
+                if (cell.fill != null) sb.Append($"<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{cell.fill}\"/>");
+                sb.Append("<w:vAlign w:val=\"top\"/></w:tcPr>");
+
+                string jcXml = cell.align is "center" or "right" ? $"<w:pPr><w:jc w:val=\"{cell.align}\"/></w:pPr>" : "";
+                sb.Append($"<w:p>{jcXml}{BuildRuns(cell.body, 20, cell.isTh)}</w:p></w:tc>");
+                col += cell.cs;
+            }
             sb.Append("</w:tr>");
         }
         sb.Append("</w:tbl>");

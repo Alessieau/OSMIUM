@@ -277,6 +277,13 @@ public partial class MainWindow : Window
                     await HandleSaveFileAsync(content, name, ext, docId, targetPath, saveAs);
                     break;
 
+                case "saveBinaryFile":
+                    var bName = root.TryGetProperty("name", out var bnProp) ? bnProp.GetString() ?? "Dessin" : "Dessin";
+                    var bExt = root.TryGetProperty("ext", out var beProp) ? beProp.GetString() ?? ".png" : ".png";
+                    var dataUrl = root.TryGetProperty("dataUrl", out var duProp) ? duProp.GetString() ?? "" : "";
+                    HandleSaveBinaryFile(bName, bExt, dataUrl);
+                    break;
+
                 case "saveEncrypted":
                     var encContent = root.TryGetProperty("content", out var ecProp) ? ecProp.GetString() ?? "" : "";
                     var encName = root.TryGetProperty("name", out var enProp) ? enProp.GetString() ?? "Document" : "Document";
@@ -368,7 +375,7 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog
         {
             Title = "Ouvrir un document",
-            Filter = "Documents universels & Osmium (*.docx;*.xlsx;*.csv;*.html;*.md;*.txt;*.osmium;*.osmiumlock;*.clyde;*.clydelock)|*.docx;*.xlsx;*.csv;*.html;*.md;*.txt;*.osmium;*.osmiumlock;*.clyde;*.clydelock|Tous les fichiers (*.*)|*.*"
+            Filter = "Documents universels & Osmium (*.docx;*.xlsx;*.csv;*.html;*.md;*.txt;*.osmium;*.osmiumdraw;*.osmiumlock;*.clyde;*.clydelock)|*.docx;*.xlsx;*.csv;*.html;*.md;*.txt;*.osmium;*.osmiumdraw;*.osmiumlock;*.clyde;*.clydelock|Tous les fichiers (*.*)|*.*"
         };
 
         if (dlg.ShowDialog() != true) return Task.CompletedTask;
@@ -430,7 +437,7 @@ public partial class MainWindow : Window
                 ? Path.GetFileNameWithoutExtension(targetPath)
                 : SanitizeFileName(suggestedName),
             DefaultExt = defaultExt,
-            Filter = "Document Osmium (*.osmium)|*.osmium|Ancien format Clyde (.clyde)|*.clyde|Markdown (*.md)|*.md|Page HTML (*.html)|*.html|Tableau CSV (*.csv)|*.csv|Texte brut (*.txt)|*.txt"
+            Filter = "Document Osmium (*.osmium)|*.osmium|Dessin Osmium Draw (*.osmiumdraw)|*.osmiumdraw|Vectoriel SVG (*.svg)|*.svg|Ancien format Clyde (.clyde)|*.clyde|Markdown (*.md)|*.md|Page HTML (*.html)|*.html|Tableau CSV (*.csv)|*.csv|Texte brut (*.txt)|*.txt"
         };
         if (!string.IsNullOrWhiteSpace(targetPath))
         {
@@ -447,6 +454,25 @@ public partial class MainWindow : Window
             PostToWeb(new { action = "fileSaved", docId, path = dlg.FileName, quick = false });
         }
         return Task.CompletedTask;
+    }
+
+    private void HandleSaveBinaryFile(string suggestedName, string defaultExt, string dataUrl)
+    {
+        var comma = dataUrl.IndexOf(',');
+        if (comma < 0) return;
+        byte[] bytes = Convert.FromBase64String(dataUrl[(comma + 1)..]);
+        var dlg = new SaveFileDialog
+        {
+            Title = "Exporter l'image",
+            FileName = SanitizeFileName(suggestedName),
+            DefaultExt = defaultExt,
+            Filter = "Image PNG (*.png)|*.png"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            File.WriteAllBytes(dlg.FileName, bytes);
+            PostToWeb(new { action = "fileSaved", quick = false });
+        }
     }
 
     private Task HandleSaveEncryptedAsync(string content, string suggestedName, string password)

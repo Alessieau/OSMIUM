@@ -6,22 +6,38 @@
   <title>Osmium</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <!-- Smooth Animated Hollow-to-Fill ASCII Splash Screen -->
+<body class="paper-light">
+  <!-- Minimalist Apple Sequoia Boot Splash Screen -->
   <div class="splash-screen" id="splashScreen">
-    <div class="splash-ascii-wrap">
-      <pre class="splash-ascii-bg"> ███   ████ █▄ ▄█ ███ █   █ █▄ ▄█
-█   █ █     █ █ █  █  █   █ █ █ █
-█   █  ███  █   █  █  █   █ █   █
-█   █     █ █   █  █  █   █ █   █
- ███  ████  █   █ ███  ███  █   █</pre>
-      <pre class="splash-ascii-fg"> ███   ████ █▄ ▄█ ███ █   █ █▄ ▄█
-█   █ █     █ █ █  █  █   █ █ █ █
-█   █  ███  █   █  █  █   █ █   █
-█   █     █ █   █  █  █   █ █   █
- ███  ████  █   █ ███  ███  █   █</pre>
+    <div class="splash-emblem">
+      <div class="splash-aura"></div>
+      <svg class="splash-logo-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="osTile" x1="12" y1="8" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1E2532"/>
+            <stop offset="100%" stop-color="#0B0E14"/>
+          </linearGradient>
+          <linearGradient id="osRing" x1="60" y1="24" x2="60" y2="96" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F5FAFF"/>
+            <stop offset="48%" stop-color="#8FC0FC"/>
+            <stop offset="100%" stop-color="#3575D1"/>
+          </linearGradient>
+          <mask id="osSplit">
+            <rect x="0" y="0" width="120" height="120" fill="#fff"/>
+            <line x1="25" y1="95" x2="95" y2="25" stroke="#000" stroke-width="5.5" stroke-linecap="round"/>
+          </mask>
+        </defs>
+        <rect x="6" y="6" width="108" height="108" rx="26" fill="url(#osTile)" stroke="rgba(143,192,252,0.32)" stroke-width="1.5"/>
+        <circle cx="60" cy="60" r="27" stroke="url(#osRing)" stroke-width="13" mask="url(#osSplit)"/>
+        <polygon points="60,51 69,60 60,69 51,60" fill="#F0F7FF"/>
+        <polygon points="60,51 69,60 60,60" fill="#FFFFFF"/>
+        <polygon points="60,69 51,60 60,60" fill="#68A6F7"/>
+      </svg>
     </div>
-    <div class="splash-subtitle">Suite Bureautique Native</div>
+    <div class="splash-brand-lockup">
+      <div class="splash-wordmark">Osmium</div>
+      <div class="splash-subtitle">Suite Bureautique</div>
+    </div>
     <div class="splash-track"><div class="splash-fill"></div></div>
   </div>
 
@@ -32,7 +48,14 @@
     <!-- Left Dock -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-header">
-        <div class="brand-title" id="brandSecretBtn" title="Osmium"><span class="brand-dot"></span> Osmium</div>
+        <div class="brand-title" id="brandSecretBtn" title="Osmium">
+          <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="#171D28" stroke="rgba(143,192,252,0.38)" stroke-width="1"/>
+            <circle cx="12" cy="12" r="5.6" stroke="#8FC0FC" stroke-width="2.6"/>
+            <polygon points="12,9.8 14.2,12 12,14.2 9.8,12" fill="#FFFFFF"/>
+          </svg>
+          Osmium
+        </div>
       </div>
 
       <nav class="nav-pills">
@@ -51,6 +74,10 @@
         <button class="nav-item tactile" data-view="slide">
           <svg class="icon" style="color:var(--blue)" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
           Osmium Slide <span class="nav-badge" id="badgeSlide">0</span>
+        </button>
+        <button class="nav-item tactile" data-view="draw">
+          <svg class="icon" style="color:#2dd4bf" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3z"></path><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="m2 2 7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>
+          Osmium Draw <span class="nav-badge" id="badgeDraw">0</span>
         </button>
       </nav>
 
@@ -73,9 +100,9 @@
         <div class="hub-content">
           <div class="hub-header window-drag-zone">
             <div>
-              <div class="hub-date">OSMIUM • SUITE BUREAUTIQUE NATIVE</div>
+              <div class="hub-date">OSMIUM • WRITE · SHEET · SLIDE · DRAW</div>
               <h1 class="hub-h1">Votre espace de création</h1>
-              <p class="hub-sub">Glissez-déposez vos images, tapez <code>/</code> pour insérer des blocs, ou chiffrez en AES-256.</p>
+              <p class="hub-sub">Glissez-déposez vos images, tapez <code>/</code>, dessinez &amp; maquettez dans Draw, ou chiffrez en AES-256.</p>
             </div>
             <div class="hub-actions-row">
               <button class="pill-btn tactile" id="btnHubJoinCollab"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Rejoindre un doc</button>
@@ -108,6 +135,13 @@
               <div class="app-card-title">Nouveau Osmium Slide</div>
               <div class="app-card-desc">Diaporamas épurés avec glisser-déposer d'images et mode présentation plein écran.</div>
             </div>
+            <div class="app-card tactile" id="createDraw">
+              <div class="app-icon icon-draw">
+                <svg class="icon" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3z"></path><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><circle cx="11" cy="11" r="2"></circle></svg>
+              </div>
+              <div class="app-card-title">Nouveau Osmium Draw</div>
+              <div class="app-card-desc">Toile infinie pour dessiner, schématiser et maquetter (formes UI, flèches, post-its, SVG &amp; PNG).</div>
+            </div>
           </div>
 
           <div class="hub-toolbar-row">
@@ -116,6 +150,7 @@
               <button class="seg-btn tactile" data-filter="write">Write</button>
               <button class="seg-btn tactile" data-filter="sheet">Sheet</button>
               <button class="seg-btn tactile" data-filter="slide">Slide</button>
+              <button class="seg-btn tactile" data-filter="draw">Draw</button>
               <button class="seg-btn tactile" data-filter="pinned">Favoris</button>
             </div>
             <div class="hub-search">
@@ -235,6 +270,7 @@
           <div class="tb-divider"></div>
           <button class="tb-btn tb-accent tactile" data-cmd="subscript" title="Indice (tapez _2 ou Ctrl+,)" style="font-family:Georgia,serif">x<sub>2</sub></button>
           <button class="tb-btn tb-accent tactile" data-cmd="superscript" title="Exposant (tapez ^2 ou Ctrl+.)" style="font-family:Georgia,serif">x<sup>2</sup></button>
+          <button class="tb-btn tb-autoscript active tactile" id="btnAutoScriptToggle" title="Basculer formules auto (_/^ → indice/exposant) / Texte brut"><span id="autoScriptBadge">x<sub>n</sub> Auto</span></button>
           <button class="tb-btn tactile" id="btnSymbols" title="Palette d'indices & symboles" style="font-family:Georgia,serif">Ω</button>
           <button class="tb-btn tactile" id="btnAsciiTitle" title="Insérer un titre ASCII" style="font-size:10.5px;font-weight:700;letter-spacing:0.04em">ASCII</button>
           <div class="tb-divider"></div>
@@ -270,7 +306,7 @@
             <div class="swatch-grid" id="swatchGrid"></div>
             <div class="custom-color-row">
               <span>Couleur personnalisée</span>
-              <input type="color" class="custom-color-input" id="customColorInput" value="#7c6bff" />
+              <input type="color" class="custom-color-input" id="customColorInput" value="#4e93ed" />
             </div>
           </div>
         </div>
@@ -411,6 +447,130 @@
           </div>
         </div>
       </section>
+
+      <!-- DRAW VIEW (Apple Freeform + Wireframe Studio) -->
+      <section class="view" id="view-draw">
+        <div class="drop-overlay" id="drawDropOverlay">
+          <div class="drop-overlay-title">Déposez votre image sur la toile</div>
+          <div class="drop-overlay-sub">Intégration vectorielle redimensionnable</div>
+        </div>
+
+        <div class="app-topbar window-drag-zone">
+          <div class="app-topbar-group">
+            <button class="pill-btn tactile" data-back="hub"><svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg> Hub</button>
+            <input type="text" class="title-input" id="drawTitle" value="Tableau blanc" spellcheck="false" />
+            <span class="save-pill" id="drawSavePill">Enregistré</span>
+          </div>
+          <div class="app-topbar-group">
+            <button class="pill-btn tactile btn-collab" data-collab="open" title="Dessiner en temps réel à plusieurs"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Collaborer</button>
+            <button class="pill-btn tactile" id="btnDrawUndo" title="Annuler (Ctrl+Z)"><svg class="icon" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg></button>
+            <button class="pill-btn tactile" id="btnDrawRedo" title="Rétablir (Ctrl+Y)"><svg class="icon" viewBox="0 0 24 24"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg></button>
+            <div style="position:relative">
+              <button class="pill-btn tactile" id="btnDrawPresets" title="Insérer une maquette prête à l'emploi">+ Maquette ▾</button>
+              <div class="ios-popover" id="drawPresetPopover" style="right:0;top:36px;width:210px">
+                <button class="popover-row tactile" data-draw-preset="window">Fenêtre App (UI)</button>
+                <button class="popover-row tactile" data-draw-preset="mobile">Écran Mobile (UI)</button>
+                <button class="popover-row tactile" data-draw-preset="flow">Organigramme / Flux</button>
+                <button class="popover-row tactile" data-draw-preset="card">Carte Wireframe</button>
+              </div>
+            </div>
+            <select id="drawBgSelect" class="pill-select tactile" title="Fond de la toile">
+              <option value="dots">Points (Clair)</option>
+              <option value="grid">Grille (Clair)</option>
+              <option value="white">Page blanche</option>
+              <option value="dark">Studio sombre</option>
+            </select>
+            <button class="pill-btn tactile" id="btnDrawSnap" title="Aimant sur grille (20px)">Aimant</button>
+            <button class="pill-btn tactile" id="btnDrawToWrite" title="Insérer le schéma dans Osmium Write">→ Write</button>
+            <div style="position:relative">
+              <button class="pill-btn pill-accent tactile" id="btnDrawExport">Exporter ▾</button>
+              <div class="ios-popover" id="drawExportPopover" style="right:0;top:36px;width:215px">
+                <button class="popover-row tactile" id="expDrawPng">Image PNG haute résolution</button>
+                <button class="popover-row tactile" id="expDrawSvg">Vectoriel (.svg)</button>
+                <button class="popover-row tactile" id="expDrawJson">Projet Draw (.osmiumdraw)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="draw-workspace" id="drawStage">
+          <svg class="draw-svg" id="drawSvg">
+            <defs id="drawDefs"></defs>
+            <g id="drawWorld">
+              <g id="drawElementsLayer"></g>
+              <g id="drawSelectionLayer"></g>
+              <g id="drawPreviewLayer"></g>
+            </g>
+          </svg>
+
+          <!-- Floating Style & Layer Inspector -->
+          <div class="draw-inspector" id="drawInspector">
+            <div class="draw-insp-group">
+              <span class="draw-insp-lbl">Trait</span>
+              <div class="draw-swatch-row" id="drawStrokeSwatches"></div>
+              <input type="color" id="drawStrokeCustom" class="custom-color-input" value="#1d1d1f" title="Couleur personnalisée" />
+            </div>
+            <div class="draw-insp-group">
+              <span class="draw-insp-lbl">Fond</span>
+              <div class="draw-swatch-row" id="drawFillSwatches"></div>
+            </div>
+            <div class="draw-insp-group" style="gap:4px">
+              <span class="draw-insp-lbl">Épaisseur</span>
+              <button class="tb-btn tactile draw-w-btn active" data-draw-w="2">2</button>
+              <button class="tb-btn tactile draw-w-btn" data-draw-w="4">4</button>
+              <button class="tb-btn tactile draw-w-btn" data-draw-w="7">7</button>
+              <button class="tb-btn tactile" id="btnDrawDash" title="Pointillés">┈</button>
+              <button class="tb-btn tactile active" id="btnDrawRound" title="Coins arrondis">╭</button>
+            </div>
+            <div class="draw-insp-group" style="gap:3px">
+              <span class="draw-insp-lbl">Texte</span>
+              <button class="tb-btn tactile" id="btnDrawTextDec" title="Réduire taille du texte">A−</button>
+              <span class="draw-size-pill" id="drawFontSizeVal">15px</span>
+              <button class="tb-btn tactile" id="btnDrawTextInc" title="Augmenter taille du texte">A+</button>
+              <button class="tb-btn tactile" id="btnDrawBold" title="Mettre en gras"><b>G</b></button>
+              <button class="tb-btn tactile" id="btnDrawItalic" title="Italique"><i>I</i></button>
+            </div>
+            <div class="draw-insp-group" id="drawSelActions" style="display:none;gap:3px">
+              <span class="draw-insp-lbl">Objet</span>
+              <button class="tb-btn tactile" id="btnDrawFront" title="Premier plan">↑ Avant</button>
+              <button class="tb-btn tactile" id="btnDrawBack" title="Arrière-plan">↓ Arrière</button>
+              <button class="tb-btn tactile" id="btnDrawDup" title="Dupliquer (Ctrl+D)">Dupl.</button>
+              <button class="tb-btn tactile" id="btnDrawDelSel" title="Supprimer (Suppr)" style="color:#f87171">✕</button>
+            </div>
+          </div>
+
+          <!-- Floating Bottom Apple Tool Dock -->
+          <div class="draw-tool-dock" id="drawToolDock">
+            <button class="draw-tool-btn tactile active" data-draw-tool="select" title="Sélection / Redimensionner (V)"><svg class="icon" viewBox="0 0 24 24"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="pan" title="Déplacer la toile (H ou Espace)"><svg class="icon" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0"></path><path d="M14 10V4a2 2 0 0 0-4 0v2"></path><path d="M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg></button>
+            <span class="tb-divider"></span>
+            <button class="draw-tool-btn tactile" data-draw-tool="pen" title="Crayon libre (P) • Maintenir Maj = Trait lissé • Laisser appuyé = QuickShape Procreate"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="marker" title="Surligneur (M) • Maj = Lissé • Appui maintenu = QuickShape"><svg class="icon" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"></path><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="eraser" title="Gomme (E)"><svg class="icon" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path></svg></button>
+            <span class="tb-divider"></span>
+            <button class="draw-tool-btn tactile" data-draw-tool="rect" title="Rectangle / Carte UI (R)"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"></rect></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="ellipse" title="Cercle / Ellipse (O)"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="diamond" title="Losange / Décision (D)"><svg class="icon" viewBox="0 0 24 24"><polygon points="12 2 22 12 12 22 2 12"></polygon></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="line" title="Ligne (L)"><svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"></line></svg></button>
+            <button class="draw-tool-btn tactile" data-draw-tool="arrow" title="Flèche (A)"><svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"></line><polyline points="9 5 19 5 19 15"></polyline></svg></button>
+            <span class="tb-divider"></span>
+            <button class="draw-tool-btn tactile" data-draw-tool="text" title="Texte (T)" style="font-weight:700;font-family:Georgia,serif">T</button>
+            <button class="draw-tool-btn tactile" data-draw-tool="sticky" title="Post-it / Note (N)"><svg class="icon" viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"></path><polyline points="15 3 15 9 21 9"></polyline></svg></button>
+            <button class="draw-tool-btn tactile" id="btnDrawImg" title="Importer une image (I)"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg></button>
+          </div>
+
+          <!-- Floating Bottom-Right Zoom Pill -->
+          <div class="draw-zoom-dock">
+            <button class="tb-btn tactile" id="btnDrawZoomOut" title="Dézoomer">−</button>
+            <button class="tb-btn tactile" id="btnDrawZoomReset" title="Réinitialiser à 100% (0)">100%</button>
+            <button class="tb-btn tactile" id="btnDrawZoomIn" title="Zoomer">+</button>
+            <button class="tb-btn tactile" id="btnDrawFit" title="Tout cadrer">⊡</button>
+          </div>
+
+          <textarea class="draw-inline-editor" id="drawInlineEditor" spellcheck="false" style="display:none"></textarea>
+          <div class="draw-mode-pill" id="drawModePill"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -467,6 +627,36 @@
     <button class="tb-btn tactile" id="btnMultiUp" title="Monter (Alt+↑)" style="min-width:24px;height:24px;padding:0 5px">↑</button>
     <button class="tb-btn tactile" id="btnMultiDown" title="Descendre (Alt+↓)" style="min-width:24px;height:24px;padding:0 5px">↓</button>
     <button class="tb-btn tactile" id="btnMultiClear" title="Annuler la sélection (Échap)" style="min-width:24px;height:24px;padding:0 5px">✕</button>
+  </div>
+
+  <!-- Floating Table HUD Pill & Resize Guide -->
+  <div class="tbl-resize-guide" id="tblResizeGuide"></div>
+  <div class="table-float-bar" id="tableFloatBar">
+    <button class="tb-btn tactile" id="btnTblAddRow" title="Ajouter une ligne en dessous">+ Ligne</button>
+    <button class="tb-btn tactile" id="btnTblAddCol" title="Ajouter une colonne à droite">+ Col</button>
+    <button class="tb-btn tactile" id="btnTblDelRow" title="Supprimer cette ligne">−L</button>
+    <button class="tb-btn tactile" id="btnTblDelCol" title="Supprimer cette colonne">−C</button>
+    <span class="tbl-bar-sep"></span>
+    <button class="tb-btn tactile" id="btnTblMergeRight" title="Fusionner avec la colonne à droite (colspan)">Fusion →</button>
+    <button class="tb-btn tactile" id="btnTblMergeDown" title="Fusionner avec la ligne du bas (rowspan)">Fusion ↓</button>
+    <button class="tb-btn tactile" id="btnTblMergeSel" title="Fusionner les cellules sélectionnées (glisser ou Maj+clic)">Fusionner</button>
+    <button class="tb-btn tactile" id="btnTblSplit" title="Fractionner la cellule fusionnée">Diviser</button>
+    <span class="tbl-bar-sep"></span>
+    <button class="tb-btn tactile" id="btnTblEqualCols" title="Égaliser la largeur des colonnes">⇔</button>
+    <button class="tb-btn tactile" id="btnTblHeader" title="Activer / désactiver l'en-tête">En-tête</button>
+    <span class="tbl-bar-sep"></span>
+    <button class="tb-btn tactile" data-tbl-align="left" title="Aligner à gauche"><svg class="icon" style="width:12px;height:12px" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="19" y2="18"/></svg></button>
+    <button class="tb-btn tactile" data-tbl-align="center" title="Centrer"><svg class="icon" style="width:12px;height:12px" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+    <button class="tb-btn tactile" data-tbl-align="right" title="Aligner à droite"><svg class="icon" style="width:12px;height:12px" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="5" y1="18" x2="21" y2="18"/></svg></button>
+    <span class="tbl-bar-sep"></span>
+    <button class="tbl-swatch tactile" data-tbl-bg="" title="Fond par défaut">×</button>
+    <button class="tbl-swatch tactile" data-tbl-bg="rgba(78, 147, 237, 0.16)" style="background:rgba(78, 147, 237, 0.55)" title="Bleu Osmium"></button>
+    <button class="tbl-swatch tactile" data-tbl-bg="rgba(10, 132, 255, 0.16)" style="background:rgba(10, 132, 255, 0.55)" title="Bleu"></button>
+    <button class="tbl-swatch tactile" data-tbl-bg="rgba(48, 209, 88, 0.16)" style="background:rgba(48, 209, 88, 0.55)" title="Vert"></button>
+    <button class="tbl-swatch tactile" data-tbl-bg="rgba(245, 158, 11, 0.18)" style="background:rgba(245, 158, 11, 0.65)" title="Ambre"></button>
+    <button class="tbl-swatch tactile" data-tbl-bg="rgba(255, 69, 58, 0.16)" style="background:rgba(255, 69, 58, 0.55)" title="Rouge"></button>
+    <span class="tbl-bar-sep"></span>
+    <button class="tb-btn tactile" id="btnTblDelete" title="Supprimer le tableau" style="color:#f87171">✕</button>
   </div>
 
   <!-- Spotlight Command Palette (Ctrl+K) -->
@@ -548,8 +738,8 @@
           <button class="ios-switch on" id="swSpellcheck"></button>
         </div>
         <div class="settings-row">
-          <div><div style="font-weight:500">Papier clair par défaut</div><div style="font-size:11px;color:var(--text-secondary)">Feuille ivoire style Pages</div></div>
-          <button class="ios-switch" id="swLightPaper"></button>
+          <div><div style="font-weight:500">Pages blanches par défaut</div><div style="font-size:11px;color:var(--text-secondary)">Mémorisé automatiquement entre chaque session</div></div>
+          <button class="ios-switch on" id="swLightPaper"></button>
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:14px">
@@ -565,7 +755,7 @@
         <span style="font-size:15px;font-weight:600">Générateur de titre ASCII</span>
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary)">
           <span>Couleur</span>
-          <input type="color" class="custom-color-input" id="asciiColorInput" value="#7c6bff" />
+          <input type="color" class="custom-color-input" id="asciiColorInput" value="#4e93ed" />
         </label>
       </div>
       <input type="text" class="spotlight-input" id="asciiTextInput" placeholder="Ex: OSMIUM" maxlength="22" />
@@ -691,6 +881,7 @@
   </div>
 
   <script src="sheet.js"></script>
+  <script src="draw.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
