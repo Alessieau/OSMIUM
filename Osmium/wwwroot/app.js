@@ -12,12 +12,17 @@
   }
 
   const STORE_KEY = 'osmium_store_v1';
+  const FOLDERS_KEY = 'osmium_folders_v1';
   const SOUND_KEY = 'osmium_sound_v1';
   const KEY_SOUND_KEY = 'osmium_keysound_v1';
   const AUTO_SCRIPT_KEY = 'osmium_autoscript_v1';
   const PAPER_KEY = 'osmium_paper_v1';
+  const UI_THEME_KEY = 'osmium_ui_theme_v1';
+  const FOLDER_COLORS = ['#3b76f6', '#7c5cff', '#14b8a6', '#30d158', '#f59e0b', '#ec4899'];
   let items = [];
+  let folders = [];
   let activeId = null;
+  let activeFolderId = null;
   let hubFilter = 'all';
   let saveTimer = null;
   let toastTimer = null;
@@ -25,21 +30,41 @@
   let keySoundEnabled = localStorage.getItem(KEY_SOUND_KEY) === 'on';
   let autoScriptEnabled = localStorage.getItem(AUTO_SCRIPT_KEY) !== 'off';
   let paperLightEnabled = localStorage.getItem(PAPER_KEY) !== 'dark';
+  let uiLightTheme = localStorage.getItem(UI_THEME_KEY) !== 'dark';
   document.body.classList.toggle('paper-light', paperLightEnabled);
+  document.body.classList.toggle('ui-light', uiLightTheme);
   let audioCtx = null;
   let lockMode = null;
   let pendingDecryptPath = null;
   let pendingRenameId = null;
+  let folderModalMode = 'create';
+  let editingFolderId = null;
+  let selectedFolderColor = FOLDER_COLORS[0];
+  let pendingMoveDocId = null;
+  let assignNewFolderToDocId = null;
+  let draggedDocId = null;
   let selectedWriteImg = null;
   let imgPickerTarget = 'write';
   let activeTable = null;
   let activeTableCell = null;
 
-  // --- Apple Sequoia Boot Splash Screen Hide ---
+  function closeOverlay(el) {
+    if (!el) return;
+    if (window.OsmiumLiquid?.closeAnimated) window.OsmiumLiquid.closeAnimated(el);
+    else el.classList.remove('open');
+  }
+
+  // --- Optical Liquid Boot Splash Screen Hide ---
   const splashScreen = document.getElementById('splashScreen');
   window.addEventListener('load', () => {
+    requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
+    document.fonts?.ready?.then(() => window.OsmiumLiquid?.syncAllPills?.());
     setTimeout(() => {
       if (splashScreen) splashScreen.classList.add('hide');
+      window.OsmiumLiquid?.syncAllPills?.();
+      window.OsmiumLiquid?.staggerChildren?.(document.querySelector('.app-cards-grid'), '.app-card', 4);
+      window.OsmiumLiquid?.staggerChildren?.(document.getElementById('hubFoldersGrid'), '.folder-card', 10);
+      window.OsmiumLiquid?.staggerChildren?.(document.getElementById('hubFilesGrid'), '.file-card', 14);
     }, 1050);
   });
 
@@ -49,6 +74,7 @@
       window.chrome.webview.postMessage(payload);
     }
   }
+  postNative({ action: 'setWindowTheme', theme: uiLightTheme ? 'light' : 'dark' });
 
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener('message', (e) => {
@@ -214,6 +240,9 @@
   const swKeySound = document.getElementById('swKeySound');
   const swSpellcheck = document.getElementById('swSpellcheck');
   const swLightPaper = document.getElementById('swLightPaper');
+  const swUiTheme = document.getElementById('swUiTheme');
+  const btnUiThemeToggle = document.getElementById('btnUiThemeToggle');
+  const uiThemeIcon = document.getElementById('uiThemeIcon');
 
   function syncAutoScriptUi() {
     const btn = document.getElementById('btnAutoScriptToggle');
@@ -238,6 +267,14 @@
     showToast(autoScriptEnabled ? 'Formules auto : activées (10_10 → 10₁₀)' : 'Texte brut : activé (10_10 conservé)');
   });
 
+  function setUiTheme(isLight) {
+    uiLightTheme = !!isLight;
+    document.body.classList.toggle('ui-light', uiLightTheme);
+    localStorage.setItem(UI_THEME_KEY, uiLightTheme ? 'light' : 'dark');
+    postNative({ action: 'setWindowTheme', theme: uiLightTheme ? 'light' : 'dark' });
+    syncSettingsUi();
+  }
+
   function setPaperTheme(isLight) {
     paperLightEnabled = !!isLight;
     document.body.classList.toggle('paper-light', paperLightEnabled);
@@ -250,14 +287,33 @@
     swKeySound?.classList.toggle('on', keySoundEnabled);
     swSpellcheck?.classList.toggle('on', spellcheckEnabled);
     swLightPaper?.classList.toggle('on', paperLightEnabled);
+    swUiTheme?.classList.toggle('on', uiLightTheme);
     document.getElementById('btnWriteTheme')?.classList.toggle('on', paperLightEnabled);
+    if (btnUiThemeToggle) {
+      btnUiThemeToggle.title = uiLightTheme ? 'Thème Blanc actif — Passer en Sombre' : 'Thème Sombre actif — Passer en Blanc';
+    }
+    if (uiThemeIcon) {
+      uiThemeIcon.innerHTML = uiLightTheme
+        ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>'
+        : '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+    }
   }
+
+  const toggleUiThemeAction = () => {
+    setUiTheme(!uiLightTheme);
+    playSound('switch');
+    showToast(uiLightTheme ? 'Thème d’interface : Blanc (Papier Suisse)' : 'Thème d’interface : Sombre (Obsidienne CRT)');
+  };
+  swUiTheme?.addEventListener('click', toggleUiThemeAction);
+  btnUiThemeToggle?.addEventListener('click', toggleUiThemeAction);
 
   document.getElementById('btnSettings')?.addEventListener('click', () => {
     syncSettingsUi();
+    settingsModal.classList.remove('is-closing');
     settingsModal.classList.add('open');
   });
-  document.getElementById('btnSettingsClose')?.addEventListener('click', () => settingsModal.classList.remove('open'));
+  document.getElementById('btnSettingsClose')?.addEventListener('click', () => closeOverlay(settingsModal));
+  settingsModal?.addEventListener('click', (e) => { if (e.target === settingsModal) closeOverlay(settingsModal); });
 
   swUiSound?.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
@@ -439,8 +495,28 @@
       if (raw) items = JSON.parse(raw);
     } catch { items = []; }
 
+    try {
+      const fRaw = localStorage.getItem(FOLDERS_KEY);
+      folders = fRaw ? JSON.parse(fRaw) : [];
+      if (!Array.isArray(folders)) folders = [];
+      folders = folders
+        .filter(f => f && f.id && f.name)
+        .map(f => ({
+          id: String(f.id),
+          name: String(f.name),
+          color: f.color || FOLDER_COLORS[0],
+          open: f.open !== false,
+          updatedAt: f.updatedAt || Date.now()
+        }));
+    } catch { folders = []; }
+
+    const validFolderIds = new Set(folders.map(f => f.id));
     let upgraded = false;
     items.forEach(it => {
+      if (it && it.folderId && !validFolderIds.has(it.folderId)) {
+        it.folderId = null;
+        upgraded = true;
+      }
       if (it && it.type === 'write' && typeof it.content === 'string' && it.content.includes('clyde-')) {
         it.content = migrateLegacyHtmlClasses(it.content);
         upgraded = true;
@@ -451,17 +527,17 @@
     if (!items.length) {
       items = [
         {
-          id: 'w_1', type: 'write', title: 'Notes de Chimie & Maths', updatedAt: Date.now(), pinned: true,
+          id: 'w_1', type: 'write', title: 'Notes de Chimie & Maths', updatedAt: Date.now(), pinned: true, folderId: null,
           content: '<h1>Bienvenue dans Osmium</h1><p>Testez nos fonctionnalités modernes directement :</p><ul><li>Chimie &amp; bases : tapez <code>H_2O</code>, <code>log_{10}</code> ou <code>x^2</code> → H<sub>2</sub>O, log<sub>10</sub>, x<sup>2</sup>.</li><li>Menu rapide : tapez <code>/</code> sur une ligne pour insérer une checklist, un encadré ou un tableau.</li><li>Images : glissez-déposez une image depuis Windows (ou <code>Ctrl+V</code>) !</li></ul>'
         },
         {
-          id: 's_1', type: 'sheet', title: 'Budget & Prévisions', updatedAt: Date.now() - 60000, pinned: false, rows: 24,
+          id: 's_1', type: 'sheet', title: 'Budget & Prévisions', updatedAt: Date.now() - 60000, pinned: false, folderId: null, rows: 24,
           cells: { A1: 'Poste', B1: 'Montant', A2: 'Logement', B2: '850', A3: 'Alimentation', B3: '340', A4: 'Transports', B4: '75', A5: 'Total', B5: '=SUM(B2:B4)', A6: 'Moyenne', B6: '=AVG(B2:B4)' },
           styles: { A1: 'bold', B1: 'bold', A5: 'bold', B5: 'bold' },
           images: {}
         },
         {
-          id: 'p_1', type: 'slide', title: 'Présentation Osmium', updatedAt: Date.now() - 120000, pinned: false, theme: 'dark',
+          id: 'p_1', type: 'slide', title: 'Présentation Osmium', updatedAt: Date.now() - 120000, pinned: false, folderId: null, theme: 'dark',
           slides: [
             { title: 'Osmium', body: 'Une suite bureautique native, fluide et ultra-légère en RAM.' },
             { title: 'Sécurité AES-256-GCM', body: 'Chiffrez vos documents sensibles localement en .osmiumlock.' }
@@ -474,6 +550,7 @@
 
   function persistNow() {
     localStorage.setItem(STORE_KEY, JSON.stringify(items));
+    localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
   }
 
   let applyingRemoteCollab = false;
@@ -499,7 +576,11 @@
   function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active', 'view-enter'));
     const target = document.getElementById(`view-${viewName}`);
-    if (target) target.classList.add('active', 'view-enter');
+    if (target) {
+      target.classList.add('active');
+      void target.offsetWidth;
+      target.classList.add('view-enter');
+    }
     document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === viewName));
     hideImgFloatBar();
     if (typeof hideTableFloatBar === 'function') hideTableFloatBar();
@@ -507,7 +588,9 @@
     if (viewName === 'hub') {
       postNative({ action: 'setTitle', title: 'Osmium' });
       renderHub();
+      window.OsmiumLiquid?.staggerChildren?.(document.querySelector('.app-cards-grid'), '.app-card', 4);
     }
+    requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
   }
 
   document.querySelectorAll('.nav-item').forEach(btn => {
@@ -523,23 +606,231 @@
   });
   document.querySelectorAll('[data-back="hub"]').forEach(btn => btn.addEventListener('click', () => switchView('hub')));
 
-  // --- Hub ---
+  // --- Hub & Folders (Accès rapide + Accueil) ---
   const hubSearchInput = document.getElementById('hubSearchInput');
+  const folderModal = document.getElementById('folderModal');
+  const folderNameInput = document.getElementById('folderNameInput');
+  const moveFolderModal = document.getElementById('moveFolderModal');
+
+  function hexAlpha(hex, alpha) {
+    const clean = (hex || '#3b76f6').replace('#', '');
+    if (clean.length !== 6) return `rgba(59, 118, 246, ${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function folderSvgIcon(color, size = 16) {
+    return `<svg class="icon" style="width:${size}px;height:${size}px;color:${color};fill:${hexAlpha(color, 0.22)}" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>`;
+  }
+
+  function setSelectedFolderColor(c) {
+    selectedFolderColor = FOLDER_COLORS.includes(c) ? c : FOLDER_COLORS[0];
+    document.querySelectorAll('#folderColorPicker .folder-color-dot').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.fcolor === selectedFolderColor);
+    });
+  }
+
+  function openFolderModal(mode = 'create', folderId = null, assignDocId = null) {
+    folderModalMode = mode;
+    editingFolderId = folderId;
+    assignNewFolderToDocId = assignDocId;
+    const fld = folderId ? folders.find(f => f.id === folderId) : null;
+    document.getElementById('folderModalTitle').textContent = mode === 'edit' ? 'Modifier le dossier' : 'Nouveau dossier';
+    folderNameInput.value = fld ? fld.name : '';
+    setSelectedFolderColor(fld ? fld.color : FOLDER_COLORS[folders.length % FOLDER_COLORS.length]);
+    folderModal.classList.remove('is-closing');
+    folderModal.classList.add('open');
+    setTimeout(() => { folderNameInput.focus(); folderNameInput.select(); }, 20);
+  }
+
+  function commitFolderModal() {
+    const name = folderNameInput.value.trim();
+    if (!name) { folderNameInput.focus(); return; }
+    if (folderModalMode === 'edit' && editingFolderId) {
+      const fld = folders.find(f => f.id === editingFolderId);
+      if (fld) {
+        fld.name = name;
+        fld.color = selectedFolderColor;
+        fld.updatedAt = Date.now();
+        persistNow();
+        renderHub();
+        playSound('save');
+        showToast('Dossier mis à jour');
+      }
+    } else {
+      const fld = {
+        id: `fld_${Date.now()}`,
+        name,
+        color: selectedFolderColor,
+        open: true,
+        updatedAt: Date.now()
+      };
+      folders.unshift(fld);
+      if (assignNewFolderToDocId) {
+        const doc = items.find(i => i.id === assignNewFolderToDocId);
+        if (doc) doc.folderId = fld.id;
+        assignNewFolderToDocId = null;
+      }
+      persistNow();
+      renderHub();
+      playSound('save');
+      showToast(`Dossier « ${name} » créé`);
+    }
+    closeOverlay(folderModal);
+  }
+
+  function deleteFolder(folderId) {
+    const fld = folders.find(f => f.id === folderId);
+    if (!fld) return;
+    items.forEach(it => { if (it.folderId === folderId) it.folderId = null; });
+    folders = folders.filter(f => f.id !== folderId);
+    if (activeFolderId === folderId) activeFolderId = null;
+    persistNow();
+    renderHub();
+    playSound('tap');
+    showToast(`Dossier « ${fld.name} » supprimé (documents conservés à la racine)`);
+  }
+
+  function moveDocToFolder(docId, targetFolderId) {
+    const doc = items.find(i => i.id === docId);
+    if (!doc) return;
+    const prev = doc.folderId || null;
+    const next = targetFolderId || null;
+    if (prev === next) return;
+    doc.folderId = next;
+    doc.updatedAt = Date.now();
+    if (next) {
+      const fld = folders.find(f => f.id === next);
+      if (fld) {
+        fld.open = true;
+        showToast(`Classé dans « ${fld.name} »`);
+      }
+    } else {
+      showToast('Document replacé à l’Accueil');
+    }
+    persistNow();
+    playSound('switch');
+    renderHub();
+  }
+
+  function openMoveFolderModal(docId) {
+    const doc = items.find(i => i.id === docId);
+    if (!doc) return;
+    pendingMoveDocId = docId;
+    document.getElementById('moveFolderSubtitle').textContent = `Document : « ${doc.title} »`;
+    const list = document.getElementById('moveFolderList');
+    list.innerHTML = '';
+
+    const rootBtn = document.createElement('button');
+    rootBtn.className = 'move-folder-opt tactile' + (!doc.folderId ? ' current' : '');
+    rootBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px"><svg class="icon" style="width:15px;height:15px" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg> Accueil (racine)</span>${!doc.folderId ? '<span style="font-size:11px;color:var(--accent)">Actuel</span>' : ''}`;
+    rootBtn.addEventListener('click', () => { moveDocToFolder(docId, null); closeOverlay(moveFolderModal); });
+    list.appendChild(rootBtn);
+
+    folders.forEach(fld => {
+      const isCur = doc.folderId === fld.id;
+      const b = document.createElement('button');
+      b.className = 'move-folder-opt tactile' + (isCur ? ' current' : '');
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px">${folderSvgIcon(fld.color, 15)} ${escapeHtml(fld.name)}</span>${isCur ? '<span style="font-size:11px;color:var(--accent)">Actuel</span>' : ''}`;
+      b.addEventListener('click', () => { moveDocToFolder(docId, fld.id); closeOverlay(moveFolderModal); });
+      list.appendChild(b);
+    });
+
+    moveFolderModal.classList.remove('is-closing');
+    moveFolderModal.classList.add('open');
+  }
+
+  function wireDropTarget(el, getTargetFolderId) {
+    el.addEventListener('dragover', (e) => {
+      if (!draggedDocId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      el.classList.add('drop-target');
+    });
+    el.addEventListener('dragleave', (e) => {
+      if (!el.contains(e.relatedTarget)) el.classList.remove('drop-target');
+    });
+    el.addEventListener('drop', (e) => {
+      el.classList.remove('drop-target');
+      const docId = draggedDocId || e.dataTransfer?.getData('text/osmium-doc');
+      if (!docId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      draggedDocId = null;
+      moveDocToFolder(docId, getTargetFolderId());
+    });
+  }
+
+  function wireDraggableDoc(el, docId) {
+    el.setAttribute('draggable', 'true');
+    el.addEventListener('dragstart', (e) => {
+      draggedDocId = docId;
+      el.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/osmium-doc', docId);
+      }
+    });
+    el.addEventListener('dragend', () => {
+      draggedDocId = null;
+      el.classList.remove('dragging');
+      document.querySelectorAll('.drop-target').forEach(d => d.classList.remove('drop-target'));
+    });
+  }
+
+  document.querySelectorAll('#folderColorPicker .folder-color-dot').forEach(btn => {
+    btn.addEventListener('click', () => setSelectedFolderColor(btn.dataset.fcolor));
+  });
+  document.getElementById('btnFolderCancel')?.addEventListener('click', () => closeOverlay(folderModal));
+  document.getElementById('btnFolderConfirm')?.addEventListener('click', commitFolderModal);
+  folderNameInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitFolderModal(); } });
+  folderModal?.addEventListener('click', (e) => { if (e.target === folderModal) closeOverlay(folderModal); });
+
+  document.getElementById('btnMoveFolderClose')?.addEventListener('click', () => closeOverlay(moveFolderModal));
+  document.getElementById('btnMoveCreateFolder')?.addEventListener('click', () => {
+    const docId = pendingMoveDocId;
+    closeOverlay(moveFolderModal);
+    setTimeout(() => openFolderModal('create', null, docId), 170);
+  });
+  moveFolderModal?.addEventListener('click', (e) => { if (e.target === moveFolderModal) closeOverlay(moveFolderModal); });
+
+  document.getElementById('btnNewFolderSidebar')?.addEventListener('click', () => openFolderModal('create'));
+  document.getElementById('btnHubNewFolder')?.addEventListener('click', () => openFolderModal('create'));
+  document.getElementById('btnHubFoldersPlus')?.addEventListener('click', () => openFolderModal('create'));
+  const hubBackBtn = document.getElementById('btnHubFolderBack');
+  if (hubBackBtn) {
+    hubBackBtn.addEventListener('click', () => { activeFolderId = null; renderHub(); });
+    wireDropTarget(hubBackBtn, () => null);
+  }
+  document.getElementById('btnHubFolderRename')?.addEventListener('click', () => { if (activeFolderId) openFolderModal('edit', activeFolderId); });
+  document.getElementById('btnHubFolderColor')?.addEventListener('click', () => { if (activeFolderId) openFolderModal('edit', activeFolderId); });
+
   document.querySelectorAll('#hubFilterBar .seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#hubFilterBar .seg-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       hubFilter = btn.dataset.filter;
       renderHub();
+      requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
     });
   });
-  hubSearchInput.addEventListener('input', renderHub);
+  hubSearchInput.addEventListener('input', () => renderHub(true));
 
-  function renderHub() {
+  function renderHub(skipStagger = false) {
     const grid = document.getElementById('hubFilesGrid');
     const mini = document.getElementById('recentMiniList');
+    const foldersGrid = document.getElementById('hubFoldersGrid');
+    const foldersSection = document.getElementById('hubFoldersSection');
+    const breadcrumb = document.getElementById('hubBreadcrumb');
     grid.innerHTML = '';
     mini.innerHTML = '';
+    if (foldersGrid) foldersGrid.innerHTML = '';
+
+    if (activeFolderId && !folders.some(f => f.id === activeFolderId)) {
+      activeFolderId = null;
+    }
 
     document.getElementById('badgeWrite').textContent = items.filter(i => i.type === 'write').length;
     document.getElementById('badgeSheet').textContent = items.filter(i => i.type === 'sheet').length;
@@ -547,11 +838,69 @@
     const badgeDrawEl = document.getElementById('badgeDraw');
     if (badgeDrawEl) badgeDrawEl.textContent = items.filter(i => i.type === 'draw').length;
 
+    const folderMap = new Map(folders.map(f => [f.id, f]));
+    const countByFolder = {};
+    items.forEach(it => {
+      if (it.folderId) countByFolder[it.folderId] = (countByFolder[it.folderId] || 0) + 1;
+    });
+
+    const curFolder = activeFolderId ? folderMap.get(activeFolderId) : null;
+    if (breadcrumb) {
+      breadcrumb.classList.toggle('hidden', !curFolder);
+      if (curFolder) {
+        document.getElementById('hubFolderCrumbTitle').innerHTML = `${folderSvgIcon(curFolder.color, 16)} <span>${escapeHtml(curFolder.name)}</span>`;
+      }
+    }
+
     const q = hubSearchInput.value.trim().toLowerCase();
+    const isFiltering = !!q || hubFilter !== 'all';
+
+    if (foldersSection && foldersGrid) {
+      foldersSection.classList.toggle('hidden', !!curFolder || (isFiltering && folders.length === 0));
+      if (!curFolder) {
+        const visibleFolders = q ? folders.filter(f => f.name.toLowerCase().includes(q)) : folders;
+        if (!visibleFolders.length && !q) {
+          const empty = document.createElement('div');
+          empty.className = 'hub-folders-empty';
+          empty.innerHTML = `<span>Classez vos documents par thème ou cours dans des dossiers (glisser-déposer supporté).</span><button class="pill-btn tactile" id="btnEmptyFolderCreate">+ Créer un dossier</button>`;
+          foldersGrid.appendChild(empty);
+          empty.querySelector('#btnEmptyFolderCreate')?.addEventListener('click', () => openFolderModal('create'));
+        } else {
+          visibleFolders.forEach(fld => {
+            const count = countByFolder[fld.id] || 0;
+            const fc = document.createElement('div');
+            fc.className = 'folder-card tactile';
+            fc.dataset.folderId = fld.id;
+            fc.innerHTML = `
+              <div class="folder-icon-badge" style="background:linear-gradient(145deg, ${hexAlpha(fld.color, 0.28)}, ${hexAlpha(fld.color, 0.12)})">
+                ${folderSvgIcon(fld.color, 18)}
+              </div>
+              <div class="folder-card-info">
+                <div class="folder-card-name">${escapeHtml(fld.name)}</div>
+                <div class="folder-card-count">${count} document${count > 1 ? 's' : ''}</div>
+              </div>
+            `;
+            fc.addEventListener('click', () => {
+              activeFolderId = fld.id;
+              playSound('tap');
+              renderHub();
+            });
+            wireDropTarget(fc, () => fld.id);
+            foldersGrid.appendChild(fc);
+          });
+        }
+      }
+    }
+
     const sorted = [...items].sort((a, b) => b.updatedAt - a.updatedAt);
 
     sorted
       .filter(it => {
+        if (curFolder) {
+          if (it.folderId !== curFolder.id) return false;
+        } else if (!isFiltering) {
+          if (it.folderId) return false;
+        }
         if (hubFilter === 'pinned' && !it.pinned) return false;
         if ((hubFilter === 'write' || hubFilter === 'sheet' || hubFilter === 'slide' || hubFilter === 'draw') && it.type !== hubFilter) return false;
         if (q && !it.title.toLowerCase().includes(q)) return false;
@@ -561,6 +910,7 @@
         const badgeColor = item.type === 'write' ? 'icon-write' : item.type === 'sheet' ? 'icon-sheet' : item.type === 'draw' ? 'icon-draw' : 'icon-slide';
         const label = item.type === 'write' ? 'Write' : item.type === 'sheet' ? 'Sheet' : item.type === 'draw' ? 'Draw' : 'Slide';
         const timeStr = new Date(item.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const parentFld = !curFolder && item.folderId ? folderMap.get(item.folderId) : null;
 
         const card = document.createElement('div');
         card.className = 'file-card tactile';
@@ -571,34 +921,102 @@
             <button class="file-pin tactile ${item.pinned ? 'pinned' : ''}" title="Favori"><svg class="icon" style="width:13.5px;height:13.5px;${item.pinned ? 'fill:currentColor;' : ''}" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
           </div>
           <div class="file-card-title">${escapeHtml(item.title)}</div>
-          <div class="file-card-meta">Modifié à ${timeStr}</div>
+          <div class="file-card-footer">
+            <div class="file-card-meta">Modifié à ${timeStr}</div>
+            ${parentFld ? `<span class="file-folder-chip" style="border-color:${hexAlpha(parentFld.color, 0.35)}">${escapeHtml(parentFld.name)}</span>` : ''}
+          </div>
         `;
         card.addEventListener('click', (e) => {
           if (e.target.closest('.file-pin')) {
             item.pinned = !item.pinned;
             persistNow();
-            renderHub();
+            renderHub(true);
             return;
           }
           openItem(item.id);
         });
+        wireDraggableDoc(card, item.id);
         grid.appendChild(card);
       });
 
-    sorted.slice(0, 8).forEach(item => {
+    if (!skipStagger && window.OsmiumLiquid?.staggerChildren) {
+      if (foldersGrid && !curFolder) window.OsmiumLiquid.staggerChildren(foldersGrid, '.folder-card', 10);
+      window.OsmiumLiquid.staggerChildren(grid, '.file-card', 14);
+    }
+
+    // Sidebar Quick Access: Collapsible Folders + Root Recents
+    folders.forEach(fld => {
+      const fldWrap = document.createElement('div');
+      fldWrap.className = 'mini-folder' + (fld.open ? ' is-open' : '');
+      const fDocs = sorted.filter(it => it.folderId === fld.id);
+
+      const row = document.createElement('div');
+      row.className = 'mini-folder-row tactile' + (activeFolderId === fld.id ? ' active-folder' : '');
+      row.dataset.folderId = fld.id;
+      row.innerHTML = `
+        <svg class="icon mini-folder-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        ${folderSvgIcon(fld.color, 14.5)}
+        <span class="mini-doc-title" style="color:var(--text-primary)">${escapeHtml(fld.name)}</span>
+        <span class="mini-folder-count">${fDocs.length}</span>
+      `;
+      row.addEventListener('click', () => {
+        fld.open = !fld.open;
+        fldWrap.classList.toggle('is-open', fld.open);
+        persistNow();
+        playSound('tap');
+      });
+      row.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        fld.open = true;
+        activeFolderId = fld.id;
+        switchView('hub');
+      });
+      wireDropTarget(row, () => fld.id);
+
+      const body = document.createElement('div');
+      body.className = 'mini-folder-body';
+      const inner = document.createElement('div');
+      inner.className = 'mini-folder-items';
+      if (!fDocs.length) {
+        const em = document.createElement('div');
+        em.className = 'mini-folder-empty';
+        em.textContent = 'Glissez un doc ici';
+        inner.appendChild(em);
+      } else {
+        fDocs.forEach(item => {
+          const m = document.createElement('div');
+          m.className = 'mini-doc tactile';
+          m.dataset.docId = item.id;
+          const dotColor = item.type === 'write' ? 'var(--accent)' : item.type === 'sheet' ? 'var(--green)' : item.type === 'draw' ? '#2dd4bf' : 'var(--blue)';
+          m.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};flex-shrink:0"></span><span class="mini-doc-title">${escapeHtml(item.title)}</span>`;
+          m.addEventListener('click', () => openItem(item.id));
+          wireDraggableDoc(m, item.id);
+          inner.appendChild(m);
+        });
+      }
+      body.appendChild(inner);
+      fldWrap.appendChild(row);
+      fldWrap.appendChild(body);
+      mini.appendChild(fldWrap);
+    });
+
+    const rootDocs = sorted.filter(it => !it.folderId);
+    (rootDocs.length || !folders.length ? rootDocs : sorted).slice(0, 8).forEach(item => {
       const m = document.createElement('div');
       m.className = 'mini-doc tactile';
       m.dataset.docId = item.id;
       const dotColor = item.type === 'write' ? 'var(--accent)' : item.type === 'sheet' ? 'var(--green)' : item.type === 'draw' ? '#2dd4bf' : 'var(--blue)';
       m.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};flex-shrink:0"></span><span class="mini-doc-title">${escapeHtml(item.title)}</span>`;
       m.addEventListener('click', () => openItem(item.id));
+      wireDraggableDoc(m, item.id);
       mini.appendChild(m);
     });
   }
 
-  function createItem(type) {
+  function createItem(type, explicitFolderId = undefined) {
     const id = `${type[0]}_${Date.now()}`;
-    const base = { id, type, updatedAt: Date.now(), pinned: false };
+    const targetFolder = explicitFolderId !== undefined ? explicitFolderId : activeFolderId;
+    const base = { id, type, updatedAt: Date.now(), pinned: false, folderId: targetFolder || null };
     if (type === 'write') items.unshift({ ...base, title: 'Nouveau document', content: '<p></p>' });
     if (type === 'sheet') items.unshift({ ...base, title: 'Nouvelle feuille', rows: 24, cells: {}, styles: {}, images: {} });
     if (type === 'slide') items.unshift({ ...base, title: 'Nouvelle présentation', theme: 'dark', slides: [{ title: 'Titre', body: 'Sous-titre...' }] });
@@ -914,18 +1332,43 @@
       ctxMenu.appendChild(btn);
     });
 
-    ctxMenu.style.left = Math.min(x, window.innerWidth - 220) + 'px';
-    ctxMenu.style.top = Math.min(y, window.innerHeight - Math.min(340, entries.length * 36 + 20)) + 'px';
+    const menuLeft = Math.min(x, window.innerWidth - 230);
+    const menuTop = Math.min(y, window.innerHeight - Math.min(360, entries.length * 36 + 20));
+    ctxMenu.style.left = menuLeft + 'px';
+    ctxMenu.style.top = menuTop + 'px';
+    ctxMenu.classList.remove('open', 'is-closing');
+    void ctxMenu.offsetWidth;
+    window.OsmiumLiquid?.setOriginFromPoint?.(ctxMenu, x, y, menuLeft, menuTop);
     ctxMenu.classList.add('open');
     playSound('tap');
   }
 
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#iosContextMenu')) ctxMenu.classList.remove('open');
+    if (!e.target.closest('#iosContextMenu')) closeOverlay(ctxMenu);
   });
 
   document.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+
+    // 0. Folder card (Hub) or Folder row (Quick Access)
+    const fldEl = e.target.closest('[data-folder-id]');
+    if (fldEl) {
+      const fid = fldEl.dataset.folderId;
+      const fld = folders.find(f => f.id === fid);
+      if (!fld) return;
+      showContextMenu(e.clientX, e.clientY, [
+        { label: 'Ouvrir dans l’Accueil', run: () => { activeFolderId = fid; switchView('hub'); } },
+        '---',
+        { label: 'Nouveau Write ici', run: () => createItem('write', fid) },
+        { label: 'Nouveau Sheet ici', run: () => createItem('sheet', fid) },
+        { label: 'Nouveau Slide ici', run: () => createItem('slide', fid) },
+        { label: 'Nouveau Draw ici', run: () => createItem('draw', fid) },
+        '---',
+        { label: 'Renommer / Couleur', run: () => openFolderModal('edit', fid) },
+        { label: 'Supprimer le dossier', danger: true, run: () => deleteFolder(fid) }
+      ]);
+      return;
+    }
 
     // 1. Hub card or Sidebar recent item
     const docEl = e.target.closest('[data-doc-id]');
@@ -936,6 +1379,8 @@
       showContextMenu(e.clientX, e.clientY, [
         { label: 'Ouvrir', run: () => openItem(id) },
         { label: 'Renommer', run: () => openRenameModal(id) },
+        { label: 'Classer dans un dossier…', run: () => openMoveFolderModal(id) },
+        ...(item.folderId ? [{ label: 'Retirer du dossier', run: () => moveDocToFolder(id, null) }] : []),
         { label: item.pinned ? 'Retirer des favoris' : 'Épingler en favori', run: () => { item.pinned = !item.pinned; persistNow(); renderHub(); } },
         { label: 'Dupliquer', run: () => duplicateItem(id) },
         '---',
@@ -1019,6 +1464,8 @@
     // 5. General fallback context menu
     showContextMenu(e.clientX, e.clientY, [
       { label: 'Palette rapide (Spotlight)', kbd: 'Ctrl+K', run: openSpotlight },
+      { label: 'Nouveau dossier', run: () => openFolderModal('create') },
+      '---',
       { label: 'Nouveau Osmium Write', run: () => createItem('write') },
       { label: 'Nouveau Osmium Sheet', run: () => createItem('sheet') },
       { label: 'Nouveau Osmium Slide', run: () => createItem('slide') },
@@ -1049,11 +1496,12 @@
     if (!it) return;
     pendingRenameId = id;
     renameInput.value = it.title;
+    renameModal.classList.remove('is-closing');
     renameModal.classList.add('open');
     renameInput.focus();
     renameInput.select();
   }
-  document.getElementById('btnRenameCancel').addEventListener('click', () => renameModal.classList.remove('open'));
+  document.getElementById('btnRenameCancel').addEventListener('click', () => closeOverlay(renameModal));
   document.getElementById('btnRenameConfirm').addEventListener('click', () => {
     const it = items.find(i => i.id === pendingRenameId);
     if (it && renameInput.value.trim()) {
@@ -1063,8 +1511,10 @@
       renderHub();
       showToast('Document renommé');
     }
-    renameModal.classList.remove('open');
+    closeOverlay(renameModal);
   });
+  renameInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btnRenameConfirm')?.click(); } });
+  renameModal?.addEventListener('click', (e) => { if (e.target === renameModal) closeOverlay(renameModal); });
 
   // --- OSMIUM WRITE (True Multi-Page Sheets + Tab Indent + Page Rail) ---
   const writeEditor = document.getElementById('writeEditor');
@@ -2124,11 +2574,17 @@
 
   document.getElementById('btnSymbols').addEventListener('click', (e) => {
     e.stopPropagation();
-    symbolPopover.classList.toggle('open');
+    if (symbolPopover.classList.contains('open') && !symbolPopover.classList.contains('is-closing')) {
+      closeOverlay(symbolPopover);
+    } else {
+      symbolPopover.classList.remove('is-closing');
+      symbolPopover.classList.add('open');
+      window.OsmiumLiquid?.setOriginFromTrigger?.(symbolPopover, e.currentTarget);
+    }
   });
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#symbolPopover') && !e.target.closest('#btnSymbols')) symbolPopover.classList.remove('open');
-    if (!e.target.closest('#slashMenu')) slashMenu.classList.remove('open');
+    if (!e.target.closest('#symbolPopover') && !e.target.closest('#btnSymbols')) closeOverlay(symbolPopover);
+    if (!e.target.closest('#slashMenu')) closeOverlay(slashMenu);
   });
 
   // --- Cursor-Preserving Word-Grouped Undo / Redo Stack ---
@@ -5244,10 +5700,16 @@
   const exportPopover = document.getElementById('exportPopover');
   document.getElementById('btnWriteExport').addEventListener('click', (e) => {
     e.stopPropagation();
-    exportPopover.classList.toggle('open');
+    if (exportPopover.classList.contains('open') && !exportPopover.classList.contains('is-closing')) {
+      closeOverlay(exportPopover);
+    } else {
+      exportPopover.classList.remove('is-closing');
+      exportPopover.classList.add('open');
+      window.OsmiumLiquid?.setOriginFromTrigger?.(exportPopover, e.currentTarget);
+    }
   });
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#exportPopover') && !e.target.closest('#btnWriteExport')) exportPopover.classList.remove('open');
+    if (!e.target.closest('#exportPopover') && !e.target.closest('#btnWriteExport')) closeOverlay(exportPopover);
   });
 
   document.getElementById('expDocx').addEventListener('click', () => {
@@ -5437,7 +5899,7 @@
   const TEXT_SWATCHES = ['#f2f0eb','#4e93ed','#d97757','#60a5fa','#4ade80','#facc15','#f87171','#c084fc','#a19f98','#1c1c1a','#2563eb','#16a34a'];
   const HL_SWATCHES = ['transparent','rgba(78,147,237,0.30)','rgba(250,204,21,0.32)','rgba(74,222,128,0.28)','rgba(56,189,248,0.30)','rgba(217,119,87,0.32)'];
 
-  function openColorPopover(mode, title) {
+  function openColorPopover(mode, title, triggerEl) {
     colorMode = mode;
     document.getElementById('colorPopoverTitle').textContent = title;
     swatchGrid.innerHTML = '';
@@ -5454,7 +5916,13 @@
       });
       swatchGrid.appendChild(btn);
     });
-    colorPopover.classList.toggle('open');
+    if (colorPopover.classList.contains('open') && !colorPopover.classList.contains('is-closing')) {
+      closeOverlay(colorPopover);
+    } else {
+      colorPopover.classList.remove('is-closing');
+      colorPopover.classList.add('open');
+      if (triggerEl) window.OsmiumLiquid?.setOriginFromTrigger?.(colorPopover, triggerEl);
+    }
   }
 
   customColorInput?.addEventListener('input', (e) => {
@@ -5463,11 +5931,11 @@
     writeEditor.dispatchEvent(new Event('input'));
   });
 
-  document.getElementById('btnTextColor').addEventListener('click', (e) => { e.stopPropagation(); openColorPopover('foreColor', 'Couleur du texte'); });
-  document.getElementById('btnHighlightColor').addEventListener('click', (e) => { e.stopPropagation(); openColorPopover('hiliteColor', 'Couleur de surlignage'); });
+  document.getElementById('btnTextColor').addEventListener('click', (e) => { e.stopPropagation(); openColorPopover('foreColor', 'Couleur du texte', e.currentTarget); });
+  document.getElementById('btnHighlightColor').addEventListener('click', (e) => { e.stopPropagation(); openColorPopover('hiliteColor', 'Couleur de surlignage', e.currentTarget); });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#colorPopover') && !e.target.closest('#btnTextColor') && !e.target.closest('#btnHighlightColor')) {
-      colorPopover.classList.remove('open');
+      closeOverlay(colorPopover);
     }
   });
 
@@ -5832,18 +6300,20 @@
   const spotlightList = document.getElementById('spotlightList');
 
   function openSpotlight() {
+    spotlightModal.classList.remove('is-closing');
     spotlightModal.classList.add('open');
     spotlightInput.value = '';
     renderSpotlight('');
     spotlightInput.focus();
   }
   document.getElementById('btnSpotlight').addEventListener('click', openSpotlight);
-  spotlightModal.addEventListener('click', (e) => { if (e.target === spotlightModal) spotlightModal.classList.remove('open'); });
+  spotlightModal.addEventListener('click', (e) => { if (e.target === spotlightModal) closeOverlay(spotlightModal); });
   spotlightInput.addEventListener('input', () => renderSpotlight(spotlightInput.value));
 
   function renderSpotlight(query) {
     const q = query.trim().toLowerCase();
     const actions = [
+      { label: 'Nouveau dossier', hint: 'Organisation', run: () => openFolderModal('create') },
       { label: 'Nouveau Osmium Write', hint: 'Traitement de texte', run: () => createItem('write') },
       { label: 'Nouveau Osmium Sheet', hint: 'Tableur', run: () => createItem('sheet') },
       { label: 'Nouveau Osmium Slide', hint: 'Présentation', run: () => createItem('slide') },
@@ -5851,19 +6321,22 @@
       { label: 'Ouvrir un fichier (.osmium / .osmiumlock / .csv)', hint: 'Ctrl+O', run: () => postNative({ action: 'openFile' }) },
       { label: 'Retour à l’Accueil Hub', hint: 'Hub', run: () => switchView('hub') },
       { label: soundEnabled ? 'Couper les micro-sons' : 'Activer les micro-sons', hint: 'Audio', run: () => swUiSound.click() },
+      { label: uiLightTheme ? 'Passer en thème Sombre (CRT)' : 'Passer en thème Blanc (Papier Suisse)', hint: 'Thème UI', run: toggleUiThemeAction },
       { label: 'Paramètres Osmium', hint: '⚙', run: () => { syncSettingsUi(); settingsModal.classList.add('open'); } }
     ];
+    const folderEntries = folders.map(f => ({ label: `Dossier : ${f.name}`, hint: 'DOSSIER', run: () => { activeFolderId = f.id; switchView('hub'); } }));
     const docEntries = items.map(it => ({ label: it.title, hint: it.type.toUpperCase(), run: () => openItem(it.id) }));
-    const all = [...docEntries, ...actions].filter(e => !q || e.label.toLowerCase().includes(q) || e.hint.toLowerCase().includes(q));
+    const all = [...folderEntries, ...docEntries, ...actions].filter(e => !q || e.label.toLowerCase().includes(q) || e.hint.toLowerCase().includes(q));
 
     spotlightList.innerHTML = '';
     all.slice(0, 10).forEach(entry => {
       const btn = document.createElement('button');
       btn.className = 'spot-item tactile';
       btn.innerHTML = `<span>${escapeHtml(entry.label)}</span><span style="font-size:11px;color:var(--text-muted)">${escapeHtml(entry.hint)}</span>`;
-      btn.addEventListener('click', () => { spotlightModal.classList.remove('open'); entry.run(); });
+      btn.addEventListener('click', () => { closeOverlay(spotlightModal); entry.run(); });
       spotlightList.appendChild(btn);
     });
+    window.OsmiumLiquid?.staggerChildren?.(spotlightList, '.spot-item', 10);
   }
 
   // --- Security Lock Modal ---
@@ -5874,13 +6347,14 @@
     pendingDecryptPath = path;
     document.getElementById('lockModalTitle').textContent = title;
     lockPass.value = '';
+    lockModal.classList.remove('is-closing');
     lockModal.classList.add('open');
     lockPass.focus();
   }
-  document.getElementById('btnLockCancel').addEventListener('click', () => lockModal.classList.remove('open'));
+  document.getElementById('btnLockCancel').addEventListener('click', () => closeOverlay(lockModal));
   document.getElementById('btnLockConfirm').addEventListener('click', () => {
     const pwd = lockPass.value;
-    lockModal.classList.remove('open');
+    closeOverlay(lockModal);
     if (lockMode === 'encrypt') postNative({ action: 'saveEncrypted', name: writeTitle.value, content: getWriteHtml(), password: pwd });
     else if (lockMode === 'decrypt') postNative({ action: 'decryptFile', path: pendingDecryptPath, password: pwd });
   });
@@ -5898,19 +6372,21 @@
     else if (e.ctrlKey && key === 'k') { e.preventDefault(); openSpotlight(); }
     else if (inDraw && window.OsmiumDraw?.handleKeydown?.(e)) { return; }
     else if (e.key === 'Escape') {
-      spotlightModal.classList.remove('open');
-      lockModal.classList.remove('open');
-      renameModal.classList.remove('open');
-      pageSetupModal.classList.remove('open');
-      asciiModal.classList.remove('open');
-      settingsModal.classList.remove('open');
-      defModal.classList.remove('open');
-      linkModal?.classList.remove('open');
-      document.getElementById('chartModal')?.classList.remove('open');
-      document.getElementById('condModal')?.classList.remove('open');
-      collabModal?.classList.remove('open');
-      ctxMenu.classList.remove('open');
-      slashMenu.classList.remove('open');
+      closeOverlay(spotlightModal);
+      closeOverlay(lockModal);
+      closeOverlay(renameModal);
+      closeOverlay(folderModal);
+      closeOverlay(moveFolderModal);
+      closeOverlay(pageSetupModal);
+      closeOverlay(asciiModal);
+      closeOverlay(settingsModal);
+      closeOverlay(defModal);
+      closeOverlay(linkModal);
+      closeOverlay(document.getElementById('chartModal'));
+      closeOverlay(document.getElementById('condModal'));
+      closeOverlay(collabModal);
+      closeOverlay(ctxMenu);
+      closeOverlay(slashMenu);
       hideImgFloatBar();
       hideTableFloatBar();
       clearMultiSelection();
@@ -6020,4 +6496,5 @@
   loadStore();
   renderHub();
   postNative({ action: 'requestRam' });
+  requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
 })();

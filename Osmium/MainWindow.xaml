@@ -10,7 +10,7 @@
         MinHeight="580"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="#0B0B0E"
+        Background="#F5F5F2"
         WindowStartupLocation="CenterScreen">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="34"
@@ -57,27 +57,25 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="OuterBorder" BorderBrush="#26FFFFFF" BorderThickness="1" Padding="4,0,4,4" Background="#0B0B0E">
-        <Grid Background="#0B0B0E">
+    <Border x:Name="OuterBorder" BorderBrush="#240F172A" BorderThickness="1" Padding="4,0,4,4" Background="#F5F5F2">
+        <Grid x:Name="RootGrid" Background="#F5F5F2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="34" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
             <!-- Native 34px WPF Draggable Titlebar with Apple Traffic Lights -->
-            <Grid Grid.Row="0" Background="#0B0B0E">
+            <Grid x:Name="TitleBarGrid" Grid.Row="0" Background="#F5F5F2">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,2,0,0" HorizontalAlignment="Left">
                     <Button Style="{StaticResource TrafficDotStyle}" Background="#FF5F57" Content="×" Click="BtnClose_Click" ToolTip="Fermer" />
                     <Button Style="{StaticResource TrafficDotStyle}" Background="#FEBC2E" Content="−" Click="BtnMinimize_Click" ToolTip="Réduire" />
                     <Button Style="{StaticResource TrafficDotStyle}" Background="#28C840" Content="+" Click="BtnMaximize_Click" ToolTip="Agrandir / Restaurer" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <Grid Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center">
-                        <Ellipse Width="12" Height="12" Stroke="#8FC0FC" StrokeThickness="2.2" />
-                        <Polygon Points="6.5,4 9,6.5 6.5,9 4,6.5" Fill="#FFFFFF" />
-                    </Grid>
-                    <TextBlock Text="Osmium"
-                               Foreground="#9A9AA4"
+                    <Image Source="pack://application:,,,/Assets/osmium.ico" Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock x:Name="WindowBrandText"
+                               Text="Osmium"
+                               Foreground="#525766"
                                FontSize="11.5"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
@@ -85,7 +83,7 @@
             </Grid>
 
             <!-- WebView2 Host -->
-            <wv2:WebView2 Grid.Row="1" x:Name="WebView" DefaultBackgroundColor="#0B0B0E" />
+            <wv2:WebView2 Grid.Row="1" x:Name="WebView" DefaultBackgroundColor="#F5F5F2" />
         </Grid>
     </Border>
 </Window>

@@ -474,6 +474,7 @@
       renderAll();
     });
     bar.appendChild(addBtn);
+    requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
   }
 
   function computeConditionalStyle(ref, val, sh) {

@@ -33,9 +33,24 @@ public partial class MainWindow : Window
     private string? _pendingMigratedStore;
     private string? _pendingMigratedSound;
     private string? _pendingMigratedKeySound;
+    private IntPtr _hBigIcon = IntPtr.Zero;
+    private IntPtr _hSmallIcon = IntPtr.Zero;
+
+    private const int WM_SETICON = 0x0080;
+    private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
+    private static readonly IntPtr ICON_BIG = new IntPtr(1);
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("kernel32.dll")]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
@@ -48,7 +63,13 @@ public partial class MainWindow : Window
         SourceInitialized += MainWindow_SourceInitialized;
         Loaded += MainWindow_Loaded;
         StateChanged += MainWindow_StateChanged;
-        Closed += (_, _) => { _ramTimer?.Stop(); _collab.Dispose(); };
+        Closed += (_, _) =>
+        {
+            _ramTimer?.Stop();
+            _collab.Dispose();
+            if (_hSmallIcon != IntPtr.Zero) { DestroyIcon(_hSmallIcon); _hSmallIcon = IntPtr.Zero; }
+            if (_hBigIcon != IntPtr.Zero) { DestroyIcon(_hBigIcon); _hBigIcon = IntPtr.Zero; }
+        };
     }
 
     private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
@@ -61,10 +82,22 @@ public partial class MainWindow : Window
         try
         {
             var hwnd = new WindowInteropHelper(this).Handle;
-            int darkMode = 1;
+            int darkMode = 0;
             DwmSetWindowAttribute(hwnd, 20, ref darkMode, sizeof(int));
             int cornerPref = 2;
             DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
+
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                var big = new IntPtr[1];
+                var small = new IntPtr[1];
+                if (ExtractIconEx(exePath, 0, big, small, 1) > 0)
+                {
+                    if (big[0] != IntPtr.Zero) { _hBigIcon = big[0]; SendMessage(hwnd, WM_SETICON, ICON_BIG, _hBigIcon); }
+                    if (small[0] != IntPtr.Zero) { _hSmallIcon = small[0]; SendMessage(hwnd, WM_SETICON, ICON_SMALL, _hSmallIcon); }
+                }
+            }
         }
         catch { /* Fallback gracefully */ }
     }
@@ -214,6 +247,33 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyNativeTheme(bool isDark)
+    {
+        var bgHex = isDark ? "#090A0E" : "#F5F5F2";
+        var borderHex = isDark ? "#26FFFFFF" : "#240F172A";
+        var txtHex = isDark ? "#9A9AA4" : "#525766";
+        var bgBrush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bgHex));
+        Background = bgBrush;
+        OuterBorder.Background = bgBrush;
+        OuterBorder.BorderBrush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(borderHex));
+        RootGrid.Background = bgBrush;
+        TitleBarGrid.Background = bgBrush;
+        WindowBrandText.Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(txtHex));
+        WebView.DefaultBackgroundColor = isDark
+            ? System.Drawing.Color.FromArgb(9, 10, 14)
+            : System.Drawing.Color.FromArgb(245, 245, 242);
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                int dm = isDark ? 1 : 0;
+                DwmSetWindowAttribute(hwnd, 20, ref dm, sizeof(int));
+            }
+        }
+        catch { /* Ignore */ }
+    }
+
     private void SendRamUsage()
     {
         if (WebView.CoreWebView2 == null) return;
@@ -257,6 +317,11 @@ public partial class MainWindow : Window
                 case "setTitle":
                     if (root.TryGetProperty("title", out var titleProp))
                         Title = titleProp.GetString() ?? "Osmium";
+                    break;
+
+                case "setWindowTheme":
+                    var wTheme = root.TryGetProperty("theme", out var wtProp) ? wtProp.GetString() : "light";
+                    ApplyNativeTheme(wTheme == "dark");
                     break;
 
                 case "requestRam":

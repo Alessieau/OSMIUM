@@ -6,33 +6,14 @@
   <title>Osmium</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="paper-light">
-  <!-- Minimalist Apple Sequoia Boot Splash Screen -->
+<body class="ui-light paper-light">
+  <script>try{if(localStorage.getItem('osmium_ui_theme_v1')==='dark')document.body.classList.remove('ui-light');if(localStorage.getItem('osmium_paper_v1')==='dark')document.body.classList.remove('paper-light');}catch(_){}</script>
+  <!-- Minimalist Optical Liquid Boot Splash Screen -->
   <div class="splash-screen" id="splashScreen">
     <div class="splash-emblem">
       <div class="splash-aura"></div>
-      <svg class="splash-logo-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="osTile" x1="12" y1="8" x2="108" y2="112" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#1E2532"/>
-            <stop offset="100%" stop-color="#0B0E14"/>
-          </linearGradient>
-          <linearGradient id="osRing" x1="60" y1="24" x2="60" y2="96" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#F5FAFF"/>
-            <stop offset="48%" stop-color="#8FC0FC"/>
-            <stop offset="100%" stop-color="#3575D1"/>
-          </linearGradient>
-          <mask id="osSplit">
-            <rect x="0" y="0" width="120" height="120" fill="#fff"/>
-            <line x1="25" y1="95" x2="95" y2="25" stroke="#000" stroke-width="5.5" stroke-linecap="round"/>
-          </mask>
-        </defs>
-        <rect x="6" y="6" width="108" height="108" rx="26" fill="url(#osTile)" stroke="rgba(143,192,252,0.32)" stroke-width="1.5"/>
-        <circle cx="60" cy="60" r="27" stroke="url(#osRing)" stroke-width="13" mask="url(#osSplit)"/>
-        <polygon points="60,51 69,60 60,69 51,60" fill="#F0F7FF"/>
-        <polygon points="60,51 69,60 60,60" fill="#FFFFFF"/>
-        <polygon points="60,69 51,60 60,60" fill="#68A6F7"/>
-      </svg>
+      <img class="splash-logo-img logo-for-light" src="assets/osmium-logo.png" alt="Osmium" />
+      <img class="splash-logo-img logo-for-dark" src="assets/osmium-badge.png" alt="Osmium" />
     </div>
     <div class="splash-brand-lockup">
       <div class="splash-wordmark">Osmium</div>
@@ -49,11 +30,10 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand-header">
         <div class="brand-title" id="brandSecretBtn" title="Osmium">
-          <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="1" y="1" width="22" height="22" rx="6" fill="#171D28" stroke="rgba(143,192,252,0.38)" stroke-width="1"/>
-            <circle cx="12" cy="12" r="5.6" stroke="#8FC0FC" stroke-width="2.6"/>
-            <polygon points="12,9.8 14.2,12 12,14.2 9.8,12" fill="#FFFFFF"/>
-          </svg>
+          <span class="brand-logo-wrap">
+            <img class="brand-logo-img logo-for-light" src="assets/osmium-logo.png" alt="Osmium" />
+            <img class="brand-logo-img logo-for-dark" src="assets/osmium-badge.png" alt="Osmium" />
+          </span>
           Osmium
         </div>
       </div>
@@ -81,12 +61,16 @@
         </button>
       </nav>
 
-      <div class="sidebar-section-label">Accès rapide</div>
+      <div class="sidebar-section-header">
+        <span class="sidebar-section-label">Accès rapide</span>
+        <button class="sidebar-add-btn tactile" id="btnNewFolderSidebar" title="Nouveau dossier"><svg class="icon" style="width:12.5px;height:12.5px" viewBox="0 0 24 24"><path d="M12 10v6"></path><path d="M9 13h6"></path><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></button>
+      </div>
       <div class="recent-mini-list" id="recentMiniList"></div>
 
       <div class="sidebar-footer">
         <span class="ram-pill" id="ramPill" title="Mémoire privée du processus natif"><span class="ram-dot"></span> <span id="ramValue">-- Mo</span></span>
         <div style="display:flex;gap:5px">
+          <button class="icon-pill-btn tactile" id="btnUiThemeToggle" title="Basculer thème Blanc / Sombre"><svg class="icon" id="uiThemeIcon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
           <button class="icon-pill-btn tactile" id="btnSpotlight" title="Palette rapide (Ctrl+K)">⌘K</button>
           <button class="icon-pill-btn tactile" id="btnSettings" title="Paramètres"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
         </div>
@@ -105,6 +89,7 @@
               <p class="hub-sub">Glissez-déposez vos images, tapez <code>/</code>, dessinez &amp; maquettez dans Draw, ou chiffrez en AES-256.</p>
             </div>
             <div class="hub-actions-row">
+              <button class="pill-btn tactile" id="btnHubNewFolder"><svg class="icon" viewBox="0 0 24 24"><path d="M12 10v6"></path><path d="M9 13h6"></path><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg> Nouveau dossier</button>
               <button class="pill-btn tactile" id="btnHubJoinCollab"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Rejoindre un doc</button>
               <button class="pill-btn tactile" id="btnHubOpen">
                 <svg class="icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
@@ -115,33 +100,68 @@
 
           <div class="app-cards-grid">
             <div class="app-card tactile" id="createWrite">
-              <div class="app-icon icon-write">
-                <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+              <div class="app-card-head">
+                <div class="app-icon icon-write">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+                </div>
+                <span class="app-card-code">01 · WRITE</span>
               </div>
               <div class="app-card-title">Nouveau Osmium Write</div>
               <div class="app-card-desc">Indices auto (<code>_2</code>, <code>_{10}</code>, <code>H_2O</code>), menu <code>/</code>, checklists, glisser-déposer d'images et PDF.</div>
             </div>
             <div class="app-card tactile" id="createSheet">
-              <div class="app-icon icon-sheet">
-                <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+              <div class="app-card-head">
+                <div class="app-icon icon-sheet">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+                </div>
+                <span class="app-card-code">02 · CALC</span>
               </div>
               <div class="app-card-title">Nouveau Osmium Sheet</div>
               <div class="app-card-desc">Tableur avec <code>=SUM</code>, <code>=AVG</code>, tri, formatage <code>€ / %</code>, images intégrées et CSV.</div>
             </div>
             <div class="app-card tactile" id="createSlide">
-              <div class="app-icon icon-slide">
-                <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"></rect><polygon points="10 8 15 10 10 12 10 8"></polygon></svg>
+              <div class="app-card-head">
+                <div class="app-icon icon-slide">
+                  <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"></rect><polygon points="10 8 15 10 10 12 10 8"></polygon></svg>
+                </div>
+                <span class="app-card-code">03 · SLIDE</span>
               </div>
               <div class="app-card-title">Nouveau Osmium Slide</div>
               <div class="app-card-desc">Diaporamas épurés avec glisser-déposer d'images et mode présentation plein écran.</div>
             </div>
             <div class="app-card tactile" id="createDraw">
-              <div class="app-icon icon-draw">
-                <svg class="icon" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3z"></path><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><circle cx="11" cy="11" r="2"></circle></svg>
+              <div class="app-card-head">
+                <div class="app-icon icon-draw">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3z"></path><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><circle cx="11" cy="11" r="2"></circle></svg>
+                </div>
+                <span class="app-card-code">04 · DRAW</span>
               </div>
               <div class="app-card-title">Nouveau Osmium Draw</div>
               <div class="app-card-desc">Toile infinie pour dessiner, schématiser et maquetter (formes UI, flèches, post-its, SVG &amp; PNG).</div>
             </div>
+          </div>
+
+          <div class="hub-breadcrumb hidden" id="hubBreadcrumb">
+            <div class="hub-breadcrumb-trail">
+              <button class="hub-back-pill tactile" id="btnHubFolderBack" title="Revenir à l’Accueil (glisser un doc ici pour le sortir)">
+                <svg class="icon" style="width:13px;height:13px" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                Accueil
+              </button>
+              <span style="color:var(--text-muted)">/</span>
+              <span class="hub-folder-crumb-title" id="hubFolderCrumbTitle"></span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button class="pill-btn tactile" id="btnHubFolderRename">Renommer</button>
+              <button class="pill-btn tactile" id="btnHubFolderColor">Couleur</button>
+            </div>
+          </div>
+
+          <div class="hub-folders-section" id="hubFoldersSection">
+            <div class="hub-section-head">
+              <span class="hub-section-title">Dossiers</span>
+              <button class="icon-pill-btn tactile" id="btnHubFoldersPlus" style="height:24px;font-size:11px" title="Créer un dossier">+ Dossier</button>
+            </div>
+            <div class="hub-folders-grid" id="hubFoldersGrid"></div>
           </div>
 
           <div class="hub-toolbar-row">
@@ -679,6 +699,40 @@
     </div>
   </div>
 
+  <!-- Create / Edit Folder Modal -->
+  <div class="modal-backdrop" id="folderModal">
+    <div class="modal-card" style="max-width:410px">
+      <div style="font-size:15px;font-weight:650;margin-bottom:10px" id="folderModalTitle">Nouveau dossier</div>
+      <input type="text" class="spotlight-input" id="folderNameInput" placeholder="Ex : Cours Réseau, Projets, Factures..." />
+      <div class="folder-color-picker" id="folderColorPicker">
+        <span style="font-size:11.5px;color:var(--text-secondary)">Couleur :</span>
+        <button type="button" class="folder-color-dot active" data-fcolor="#3b76f6" style="background:#3b76f6" title="Cobalt"></button>
+        <button type="button" class="folder-color-dot" data-fcolor="#7c5cff" style="background:#7c5cff" title="Violet"></button>
+        <button type="button" class="folder-color-dot" data-fcolor="#14b8a6" style="background:#14b8a6" title="Teal"></button>
+        <button type="button" class="folder-color-dot" data-fcolor="#30d158" style="background:#30d158" title="Émeraude"></button>
+        <button type="button" class="folder-color-dot" data-fcolor="#f59e0b" style="background:#f59e0b" title="Ambre"></button>
+        <button type="button" class="folder-color-dot" data-fcolor="#ec4899" style="background:#ec4899" title="Rose"></button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="pill-btn tactile" id="btnFolderCancel">Annuler</button>
+        <button class="pill-btn pill-accent tactile" id="btnFolderConfirm">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move Document To Folder Modal -->
+  <div class="modal-backdrop" id="moveFolderModal">
+    <div class="modal-card" style="max-width:410px">
+      <div style="font-size:15px;font-weight:650;margin-bottom:4px">Classer dans un dossier</div>
+      <div style="font-size:11.5px;color:var(--text-secondary)" id="moveFolderSubtitle">Choisissez une destination ou créez un dossier.</div>
+      <div class="move-folder-list" id="moveFolderList"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
+        <button class="pill-btn tactile" id="btnMoveCreateFolder">+ Nouveau dossier</button>
+        <button class="pill-btn tactile" id="btnMoveFolderClose">Fermer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Page Setup Modal -->
   <div class="modal-backdrop" id="pageSetupModal">
     <div class="modal-card" style="max-width:440px">
@@ -725,6 +779,10 @@
     <div class="modal-card" style="max-width:440px">
       <div style="font-size:15px;font-weight:600;margin-bottom:12px">Paramètres Osmium</div>
       <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div class="settings-row">
+          <div><div style="font-weight:500">Thème d’interface clair (Blanc)</div><div style="font-size:11px;color:var(--text-secondary)">Papier Suisse (#F5F5F2) ou Sombre CRT — sauvegardé</div></div>
+          <button class="ios-switch on" id="swUiTheme"></button>
+        </div>
         <div class="settings-row">
           <div><div style="font-weight:500">Micro-sons tactiles UI</div><div style="font-size:11px;color:var(--text-secondary)">Clics et transitions style Apple</div></div>
           <button class="ios-switch on" id="swUiSound"></button>
@@ -880,6 +938,7 @@
     </div>
   </div>
 
+  <script src="liquid.js"></script>
   <script src="sheet.js"></script>
   <script src="draw.js"></script>
   <script src="app.js"></script>

@@ -637,6 +637,7 @@
     document.querySelectorAll('#drawToolDock [data-draw-tool]').forEach(b => {
       b.classList.toggle('active', b.dataset.drawTool === tool);
     });
+    requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
   }
 
   function buildSwatches() {
@@ -1094,23 +1095,35 @@
     const expPop = document.getElementById('drawExportPopover');
     document.getElementById('btnDrawPresets')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      expPop?.classList.remove('open');
-      presetPop?.classList.toggle('open');
+      window.OsmiumLiquid?.closeAnimated?.(expPop);
+      if (presetPop?.classList.contains('open') && !presetPop.classList.contains('is-closing')) {
+        window.OsmiumLiquid?.closeAnimated?.(presetPop);
+      } else if (presetPop) {
+        presetPop.classList.remove('is-closing');
+        presetPop.classList.add('open');
+        window.OsmiumLiquid?.setOriginFromTrigger?.(presetPop, e.currentTarget);
+      }
     });
     document.getElementById('btnDrawExport')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      presetPop?.classList.remove('open');
-      expPop?.classList.toggle('open');
+      window.OsmiumLiquid?.closeAnimated?.(presetPop);
+      if (expPop?.classList.contains('open') && !expPop.classList.contains('is-closing')) {
+        window.OsmiumLiquid?.closeAnimated?.(expPop);
+      } else if (expPop) {
+        expPop.classList.remove('is-closing');
+        expPop.classList.add('open');
+        window.OsmiumLiquid?.setOriginFromTrigger?.(expPop, e.currentTarget);
+      }
     });
     document.querySelectorAll('[data-draw-preset]').forEach(b => {
       b.addEventListener('click', () => {
-        presetPop?.classList.remove('open');
+        presetPop?.classList.remove('open', 'is-closing');
         insertPreset(b.dataset.drawPreset);
       });
     });
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('#drawPresetPopover') && !e.target.closest('#btnDrawPresets')) presetPop?.classList.remove('open');
-      if (!e.target.closest('#drawExportPopover') && !e.target.closest('#btnDrawExport')) expPop?.classList.remove('open');
+      if (!e.target.closest('#drawPresetPopover') && !e.target.closest('#btnDrawPresets')) window.OsmiumLiquid?.closeAnimated?.(presetPop);
+      if (!e.target.closest('#drawExportPopover') && !e.target.closest('#btnDrawExport')) window.OsmiumLiquid?.closeAnimated?.(expPop);
     });
 
     document.getElementById('expDrawSvg')?.addEventListener('click', () => {
