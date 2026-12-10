@@ -37,6 +37,115 @@
   let undoHist = [];
   let redoHist = [];
   let currentChartType = 'bar';
+  let positionFillHandle = null;
+
+  const SERIES_CYCLES = [
+    ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+    ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'],
+    ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    ['jan', 'fév', 'mar', 'avr', 'mai', 'juin', 'juil', 'aoû', 'sep', 'oct', 'nov', 'déc'],
+    ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+    ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+  ];
+
+  function shiftFormulaRefs(formula, dc, dr) {
+    if (typeof formula !== 'string' || !formula.startsWith('=') || (dc === 0 && dr === 0)) return formula;
+    const parts = formula.split(/("(?:[^"\\]|\\.)*")/g);
+    for (let i = 0; i < parts.length; i += 2) {
+      parts[i] = parts[i].replace(/((?:'[^']+'!|[A-Za-z0-9_]+!)?)(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?!\s*\()/g, (full, prefix, cLock, col, rLock, row) => {
+        const upCol = col.toUpperCase();
+        const nc = cLock === '$' ? colToIdx(upCol) : Math.max(0, colToIdx(upCol) + dc);
+        const nr = rLock === '$' ? parseInt(row, 10) : Math.max(1, parseInt(row, 10) + dr);
+        return `${prefix || ''}${cLock}${idxToCol(nc)}${rLock}${nr}`;
+      });
+    }
+    return parts.join('');
+  }
+
+  function applyCaseLike(template, targetLower) {
+    if (!template) return targetLower;
+    if (template === template.toUpperCase()) return targetLower.toUpperCase();
+    if (template[0] === template[0].toUpperCase()) return targetLower.charAt(0).toUpperCase() + targetLower.slice(1);
+    return targetLower;
+  }
+
+  function computeAutoFillSeries(sourceVals, count, dcStepDir, drStepDir, copyOnly = false) {
+    const srcLen = sourceVals.length || 1;
+    const out = [];
+    if (copyOnly) {
+      for (let i = 0; i < count; i++) {
+        const raw = sourceVals[i % srcLen] ?? '';
+        if (String(raw).startsWith('=')) {
+          const stepMul = Math.floor(i / srcLen + 1) * srcLen;
+          out.push(shiftFormulaRefs(String(raw), dcStepDir * stepMul, drStepDir * stepMul));
+        } else {
+          out.push(raw);
+        }
+      }
+      return out;
+    }
+
+    const strs = sourceVals.map(v => String(v ?? ''));
+    const allNums = strs.every(s => s !== '' && !isNaN(Number(s)) && !s.startsWith('='));
+    const dirSign = (dcStepDir + drStepDir) >= 0 ? 1 : -1;
+
+    // 1. Numeric progression
+    if (allNums) {
+      const nums = strs.map(Number);
+      const step = srcLen >= 2 ? (nums[srcLen - 1] - nums[srcLen - 2]) : dirSign;
+      let cur = nums[srcLen - 1];
+      for (let i = 0; i < count; i++) {
+        cur += (srcLen >= 2 ? step * dirSign : step);
+        out.push(String(Number(cur.toFixed(8))));
+      }
+      return out;
+    }
+
+    // 2. Single or cyclic Day / Month series
+    if (srcLen >= 1 && !strs[0].startsWith('=')) {
+      const low0 = strs[0].trim().toLowerCase();
+      const cyc = SERIES_CYCLES.find(arr => arr.includes(low0));
+      if (cyc && strs.every(s => cyc.includes(s.trim().toLowerCase()))) {
+        const step = srcLen >= 2
+          ? ((cyc.indexOf(strs[1].trim().toLowerCase()) - cyc.indexOf(low0) + cyc.length) % cyc.length || 1)
+          : 1;
+        let curIdx = cyc.indexOf(strs[srcLen - 1].trim().toLowerCase());
+        for (let i = 0; i < count; i++) {
+          curIdx = (curIdx + step * dirSign + cyc.length * 10) % cyc.length;
+          out.push(applyCaseLike(strs[i % srcLen].trim(), cyc[curIdx]));
+        }
+        return out;
+      }
+    }
+
+    // 3. Prefix + trailing integer pattern ("T1", "VLAN 10")
+    const numMatches = strs.map(s => !s.startsWith('=') && s.match(/^(.*?)(\d+)$/));
+    if (numMatches.every(Boolean)) {
+      const pfx = numMatches[0][1];
+      if (numMatches.every(m => m[1] === pfx)) {
+        const ints = numMatches.map(m => parseInt(m[2], 10));
+        const step = srcLen >= 2 ? (ints[srcLen - 1] - ints[srcLen - 2]) : dirSign;
+        let cur = ints[srcLen - 1];
+        for (let i = 0; i < count; i++) {
+          cur = Math.max(0, cur + (srcLen >= 2 ? step * dirSign : step));
+          out.push(`${pfx}${cur}`);
+        }
+        return out;
+      }
+    }
+
+    // 4. Formula relative shifting + fallback repetition
+    for (let i = 0; i < count; i++) {
+      const raw = strs[i % srcLen];
+      if (raw.startsWith('=')) {
+        const mul = (Math.floor(i / srcLen) + 1) * srcLen;
+        out.push(shiftFormulaRefs(raw, dcStepDir * mul, drStepDir * mul));
+      } else {
+        out.push(raw);
+      }
+    }
+    return out;
+  }
 
   function colToIdx(col) {
     let n = 0;
@@ -68,14 +177,17 @@
         cells: item.cells || {},
         styles: item.styles || {},
         images: item.images || {},
+        colWidths: item.colWidths || {},
         cols: item.cols || 16,
         rows: item.rows || 35,
         frozenRow: false,
         condRules: []
       }];
-      delete item.cells; delete item.styles; delete item.images;
+      delete item.cells; delete item.styles; delete item.images; delete item.colWidths;
     }
-    return item.sheets[activeSheetIdx] || item.sheets[0];
+    const sh = item.sheets[activeSheetIdx] || item.sheets[0];
+    if (sh && !sh.colWidths) sh.colWidths = {};
+    return sh;
   }
 
   function getSheetByName(name) {
@@ -504,9 +616,15 @@
     const activeCol = parseRef(anchorCell)?.c ?? 0;
     const filterQ = (document.getElementById('sheetFilterInput')?.value || '').trim().toLowerCase();
 
-    let html = '<thead><tr><th class="sheet-row-hdr"></th>';
+    let html = '<colgroup><col style="width:42px">';
     for (let c = 0; c < cols; c++) {
-      html += `<th class="${c === activeCol ? 'col-active' : ''}">${idxToCol(c)}</th>`;
+      const cw = sh.colWidths?.[c] || 102;
+      html += `<col data-col="${c}" style="width:${cw}px">`;
+    }
+    html += '</colgroup><thead><tr><th class="sheet-row-hdr"></th>';
+    for (let c = 0; c < cols; c++) {
+      const cw = sh.colWidths?.[c] || 102;
+      html += `<th class="${c === activeCol ? 'col-active' : ''}" data-col-hdr="${c}" style="width:${cw}px"><span>${idxToCol(c)}</span><span class="sheet-col-resizer" data-resizer-col="${c}" title="Glisser pour redimensionner • Double-clic pour ajuster"></span></th>`;
     }
     html += '</tr></thead><tbody>';
 
@@ -549,6 +667,7 @@
     }
     html += '</tbody>';
     table.innerHTML = html;
+    if (typeof positionFillHandle === 'function') positionFillHandle();
   }
 
   function updateSelectionStats(sh) {
@@ -606,8 +725,13 @@
       box.innerHTML = '<div style="color:var(--text-secondary);font-size:13px">Sélectionnez une plage contenant des nombres (ex: A1:B5)</div>';
       return;
     }
+    const isLight = typeof document !== 'undefined' && document.body?.classList?.contains('ui-light');
+    const txtClr = isLight ? '#111318' : '#f2f0eb';
+    const subClr = isLight ? '#525766' : '#a19f98';
+    const holeClr = isLight ? '#ffffff' : '#141418';
+    const gridClr = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)';
     const W = 520, H = 230, pad = 32, maxV = Math.max(...values, 1);
-    const colors = ['#4e93ed', '#4ade80', '#38bdf8', '#facc15', '#d97757', '#c084fc'];
+    const colors = ['#3b76f6', '#7c5cff', '#14b8a6', '#30d158', '#f59e0b', '#ec4899'];
 
     if (currentChartType === 'bar') {
       const bw = Math.max(14, (W - pad * 2) / values.length - 10);
@@ -616,10 +740,10 @@
         const x = pad + i * ((W - pad * 2) / values.length) + 5;
         const y = H - pad - bh;
         return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${colors[i % colors.length]}" />
-                <text x="${x + bw / 2}" y="${H - 12}" text-anchor="middle" fill="#a19f98" font-size="10">${host.escapeHtml(labels[i].slice(0, 8))}</text>
-                <text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" fill="#f2f0eb" font-size="10">${v}</text>`;
+                <text x="${x + bw / 2}" y="${H - 12}" text-anchor="middle" fill="${subClr}" font-size="10">${host.escapeHtml(labels[i].slice(0, 8))}</text>
+                <text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" fill="${txtClr}" font-size="10" font-weight="600">${v}</text>`;
       }).join('');
-      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="${gridClr}" />${bars}</svg>`;
     } else if (currentChartType === 'line') {
       const pts = values.map((v, i) => {
         const x = pad + (values.length === 1 ? (W - pad * 2) / 2 : i * ((W - pad * 2) / (values.length - 1)));
@@ -627,8 +751,8 @@
         return { x, y, v, l: labels[i] };
       });
       const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
-      const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#4e93ed" stroke="#f2f0eb" stroke-width="1.5" /><text x="${p.x}" y="${p.y - 8}" text-anchor="middle" fill="#f2f0eb" font-size="10">${p.v}</text>`).join('');
-      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#4e93ed" stroke-width="2.5" points="${poly}" />${dots}</svg>`;
+      const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#3b76f6" stroke="${holeClr}" stroke-width="1.8" /><text x="${p.x}" y="${p.y - 8}" text-anchor="middle" fill="${txtClr}" font-size="10" font-weight="600">${p.v}</text>`).join('');
+      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="${gridClr}" /><polyline fill="none" stroke="#3b76f6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />${dots}</svg>`;
     } else {
       const total = values.reduce((a, b) => a + Math.max(0, b), 0) || 1;
       let startAng = -Math.PI / 2;
@@ -640,10 +764,10 @@
         const large = ang > Math.PI ? 1 : 0;
         const d = `M ${cx} ${cy} L ${x1} ${y1} A ${rad} ${rad} 0 ${large} 1 ${x2} ${y2} Z`;
         startAng += ang;
-        return `<path d="${d}" fill="${colors[i % colors.length]}" stroke="#141413" stroke-width="2" />`;
+        return `<path d="${d}" fill="${colors[i % colors.length]}" stroke="${holeClr}" stroke-width="2" />`;
       }).join('');
-      const legend = labels.slice(0, 6).map((l, i) => `<rect x="${W - 170}" y="${34 + i * 24}" width="10" height="10" rx="3" fill="${colors[i % colors.length]}" /><text x="${W - 154}" y="${43 + i * 24}" fill="#f2f0eb" font-size="11">${host.escapeHtml(l.slice(0, 12))} (${values[i]})</text>`).join('');
-      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${slices}<circle cx="${cx}" cy="${cy}" r="42" fill="#141413" />${legend}</svg>`;
+      const legend = labels.slice(0, 6).map((l, i) => `<rect x="${W - 170}" y="${34 + i * 24}" width="10" height="10" rx="3" fill="${colors[i % colors.length]}" /><text x="${W - 154}" y="${43 + i * 24}" fill="${txtClr}" font-size="11">${host.escapeHtml(l.slice(0, 12))} (${values[i]})</text>`).join('');
+      box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${slices}<circle cx="${cx}" cy="${cy}" r="42" fill="${holeClr}" />${legend}</svg>`;
     }
   }
 
@@ -651,8 +775,219 @@
   function init(callbacks) {
     host = callbacks;
     const table = document.getElementById('sheetTable');
+    const viewport = document.getElementById('sheetViewport');
+    const fillHandle = document.getElementById('sheetFillHandle');
+    const fillTip = document.getElementById('sheetFillTip');
     const formulaInput = document.getElementById('formulaInput');
     const suggestBox = document.getElementById('formulaSuggest');
+
+    let isFilling = false;
+    let fillCopyOnly = false;
+    let fillTargetDir = 'down';
+    let fillTargetEnd = null;
+    let resizingCol = -1;
+    let resizeStartX = 0;
+    let resizeOrigW = 102;
+    let resizeSnapshotBefore = null;
+
+    positionFillHandle = () => {
+      if (!fillHandle || !viewport || !activeWorkbook || isReadOnly) {
+        if (fillHandle) fillHandle.style.display = 'none';
+        return;
+      }
+      const a = parseRef(anchorCell), b = parseRef(endCell);
+      if (!a || !b) { fillHandle.style.display = 'none'; return; }
+      const brRef = idxToCol(Math.max(a.c, b.c)) + Math.max(a.r, b.r);
+      const td = table.querySelector(`td[data-ref="${brRef}"]`);
+      if (!td || td.closest('tr.filtered-out')) { fillHandle.style.display = 'none'; return; }
+      const tr = td.getBoundingClientRect();
+      const vr = viewport.getBoundingClientRect();
+      const left = (tr.right - vr.left) + (viewport.scrollLeft || 0) - 5;
+      const top = (tr.bottom - vr.top) + (viewport.scrollTop || 0) - 5;
+      fillHandle.style.left = `${Math.round(left)}px`;
+      fillHandle.style.top = `${Math.round(top)}px`;
+      fillHandle.style.display = 'block';
+    };
+
+    function getSelectionBounds() {
+      const a = parseRef(anchorCell), b = parseRef(endCell);
+      if (!a || !b) return null;
+      return {
+        c0: Math.min(a.c, b.c),
+        c1: Math.max(a.c, b.c),
+        r0: Math.min(a.r, b.r),
+        r1: Math.max(a.r, b.r)
+      };
+    }
+
+    function clearFillPreview() {
+      table.querySelectorAll('td.fill-preview').forEach(el => el.classList.remove('fill-preview'));
+      if (fillTip) fillTip.classList.remove('show');
+    }
+
+    function computeFillTargets(dir, limitIdx) {
+      const b = getSelectionBounds();
+      if (!b) return [];
+      const targets = [];
+      if (dir === 'down' && limitIdx > b.r1) {
+        for (let r = b.r1 + 1; r <= limitIdx; r++) {
+          for (let c = b.c0; c <= b.c1; c++) targets.push({ c, r, ref: idxToCol(c) + r });
+        }
+      } else if (dir === 'up' && limitIdx < b.r0) {
+        for (let r = b.r0 - 1; r >= limitIdx; r--) {
+          for (let c = b.c0; c <= b.c1; c++) targets.push({ c, r, ref: idxToCol(c) + r });
+        }
+      } else if (dir === 'right' && limitIdx > b.c1) {
+        for (let c = b.c1 + 1; c <= limitIdx; c++) {
+          for (let r = b.r0; r <= b.r1; r++) targets.push({ c, r, ref: idxToCol(c) + r });
+        }
+      } else if (dir === 'left' && limitIdx < b.c0) {
+        for (let c = b.c0 - 1; c >= limitIdx; c--) {
+          for (let r = b.r0; r <= b.r1; r++) targets.push({ c, r, ref: idxToCol(c) + r });
+        }
+      }
+      return targets;
+    }
+
+    function applyAutoFill(dir, limitIdx, copyOnly) {
+      const sh = ensureWorkbook(activeWorkbook);
+      const b = getSelectionBounds();
+      if (!b) return false;
+      const targets = computeFillTargets(dir, limitIdx);
+      if (!targets.length) return false;
+
+      pushUndo();
+      let lastPreview = '';
+
+      if (dir === 'down' || dir === 'up') {
+        const drDir = dir === 'down' ? 1 : -1;
+        const rowCount = Math.abs(limitIdx - (dir === 'down' ? b.r1 : b.r0));
+        for (let c = b.c0; c <= b.c1; c++) {
+          const srcVals = [];
+          const srcStyles = [];
+          if (dir === 'down') {
+            for (let r = b.r0; r <= b.r1; r++) {
+              const ref = idxToCol(c) + r;
+              srcVals.push(sh.cells[ref] ?? '');
+              srcStyles.push(sh.styles?.[ref] ? JSON.parse(JSON.stringify(sh.styles[ref])) : null);
+            }
+          } else {
+            for (let r = b.r1; r >= b.r0; r--) {
+              const ref = idxToCol(c) + r;
+              srcVals.push(sh.cells[ref] ?? '');
+              srcStyles.push(sh.styles?.[ref] ? JSON.parse(JSON.stringify(sh.styles[ref])) : null);
+            }
+          }
+          const gen = computeAutoFillSeries(srcVals, rowCount, 0, drDir, copyOnly);
+          for (let i = 0; i < rowCount; i++) {
+            const tr = dir === 'down' ? b.r1 + 1 + i : b.r0 - 1 - i;
+            const ref = idxToCol(c) + tr;
+            const val = gen[i];
+            if (val === '') delete sh.cells[ref];
+            else { sh.cells[ref] = val; lastPreview = val; }
+            const st = srcStyles[i % srcStyles.length];
+            if (st) { if (!sh.styles) sh.styles = {}; sh.styles[ref] = st; }
+          }
+        }
+        anchorCell = idxToCol(b.c0) + Math.min(b.r0, limitIdx);
+        endCell = idxToCol(b.c1) + Math.max(b.r1, limitIdx);
+      } else {
+        const dcDir = dir === 'right' ? 1 : -1;
+        const colCount = Math.abs(limitIdx - (dir === 'right' ? b.c1 : b.c0));
+        for (let r = b.r0; r <= b.r1; r++) {
+          const srcVals = [];
+          const srcStyles = [];
+          if (dir === 'right') {
+            for (let c = b.c0; c <= b.c1; c++) {
+              const ref = idxToCol(c) + r;
+              srcVals.push(sh.cells[ref] ?? '');
+              srcStyles.push(sh.styles?.[ref] ? JSON.parse(JSON.stringify(sh.styles[ref])) : null);
+            }
+          } else {
+            for (let c = b.c1; c >= b.c0; c--) {
+              const ref = idxToCol(c) + r;
+              srcVals.push(sh.cells[ref] ?? '');
+              srcStyles.push(sh.styles?.[ref] ? JSON.parse(JSON.stringify(sh.styles[ref])) : null);
+            }
+          }
+          const gen = computeAutoFillSeries(srcVals, colCount, dcDir, 0, copyOnly);
+          for (let i = 0; i < colCount; i++) {
+            const tc = dir === 'right' ? b.c1 + 1 + i : b.c0 - 1 - i;
+            const ref = idxToCol(tc) + r;
+            const val = gen[i];
+            if (val === '') delete sh.cells[ref];
+            else { sh.cells[ref] = val; lastPreview = val; }
+            const st = srcStyles[i % srcStyles.length];
+            if (st) { if (!sh.styles) sh.styles = {}; sh.styles[ref] = st; }
+          }
+        }
+        anchorCell = idxToCol(Math.min(b.c0, limitIdx)) + b.r0;
+        endCell = idxToCol(Math.max(b.c1, limitIdx)) + b.r1;
+      }
+
+      activeWorkbook.updatedAt = Date.now();
+      host.save();
+      renderAll();
+      host.playSound('script');
+      host.showToast(lastPreview ? `Série recopiée (→ ${lastPreview})` : 'Cellules recopiées');
+      return true;
+    }
+
+    function autoFitColumn(c) {
+      const sh = ensureWorkbook(activeWorkbook);
+      if (!sh || isReadOnly) return;
+      const rows = sh.rows || 35;
+      let maxPx = 74;
+      const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext?.('2d') : null;
+      if (measureCtx) measureCtx.font = '13px "SF Pro Display", "Segoe UI Variable", sans-serif';
+      for (let r = 1; r <= rows; r++) {
+        const ref = idxToCol(c) + r;
+        const txt = String(resolveCell(ref, sh) || '');
+        if (!txt) continue;
+        const w = measureCtx ? measureCtx.measureText(txt).width : txt.length * 8.2;
+        if (w + 26 > maxPx) maxPx = w + 26;
+      }
+      const nextW = Math.round(Math.max(66, Math.min(380, maxPx)));
+      pushUndo();
+      if (!sh.colWidths) sh.colWidths = {};
+      sh.colWidths[c] = nextW;
+      activeWorkbook.updatedAt = Date.now();
+      host.save();
+      renderAll();
+      host.playSound('tap');
+      host.showToast(`Colonne ${idxToCol(c)} ajustée (${nextW} px)`);
+    }
+
+    if (fillHandle) {
+      fillHandle.addEventListener('mousedown', (e) => {
+        if (isReadOnly || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        isFilling = true;
+        fillCopyOnly = e.altKey;
+        fillTargetEnd = null;
+      });
+      fillHandle.addEventListener('dblclick', (e) => {
+        if (isReadOnly) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const sh = ensureWorkbook(activeWorkbook);
+        const b = getSelectionBounds();
+        if (!sh || !b) return;
+        const maxRows = sh.rows || 35;
+        const guideCol = b.c0 > 0 ? b.c0 - 1 : (b.c1 + 1 < (sh.cols || 16) ? b.c1 + 1 : -1);
+        if (guideCol < 0) return;
+        let lastRow = b.r1;
+        for (let r = b.r1 + 1; r <= maxRows; r++) {
+          const val = sh.cells[idxToCol(guideCol) + r];
+          if (val !== undefined && String(val).trim() !== '') lastRow = r;
+          else if (r > b.r1 + 1) break;
+        }
+        if (lastRow > b.r1) applyAutoFill('down', lastRow, e.altKey);
+      });
+    }
+
+    window.addEventListener('resize', () => { if (activeWorkbook && positionFillHandle) positionFillHandle(); }, { passive: true });
 
     function isNearEdgeOfSelected(e, td) {
       if (!td.classList.contains('in-range')) return false;
@@ -667,6 +1002,7 @@
         el.classList.toggle('in-range', selSet.has(el.dataset.ref));
         el.classList.toggle('selected', el.dataset.ref === anchorCell);
       });
+      positionFillHandle?.();
     }
 
     function highlightMovePreview() {
@@ -686,14 +1022,36 @@
     }
 
     table.addEventListener('mousemove', (e) => {
+      if (resizingCol >= 0 || isFilling) return;
       const td = e.target.closest('td[data-ref]');
       if (!td) return;
       td.style.cursor = (!isReadOnly && isNearEdgeOfSelected(e, td)) ? 'grab' : 'cell';
     });
 
-    // Drag range selection OR Drag-Move selected range
+    table.addEventListener('dblclick', (e) => {
+      const resizer = e.target.closest('.sheet-col-resizer');
+      if (resizer) {
+        e.preventDefault();
+        e.stopPropagation();
+        autoFitColumn(parseInt(resizer.dataset.resizerCol, 10));
+      }
+    });
+
+    // Drag range selection OR Drag-Move selected range OR Column Resize
     table.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
+      const resizer = e.target.closest('.sheet-col-resizer');
+      if (resizer && !isReadOnly) {
+        e.preventDefault();
+        e.stopPropagation();
+        resizingCol = parseInt(resizer.dataset.resizerCol, 10);
+        resizeStartX = e.clientX;
+        const sh = ensureWorkbook(activeWorkbook);
+        resizeOrigW = sh.colWidths?.[resizingCol] || 102;
+        resizeSnapshotBefore = JSON.stringify(activeWorkbook.sheets);
+        document.body.style.cursor = 'col-resize';
+        return;
+      }
       const td = e.target.closest('td[data-ref]');
       if (!td) return;
       if (!isReadOnly && isNearEdgeOfSelected(e, td)) {
@@ -712,9 +1070,61 @@
       highlightSelection();
     });
 
+    document.addEventListener('mousemove', (e) => {
+      if (resizingCol < 0) return;
+      const newW = Math.round(Math.max(52, Math.min(480, resizeOrigW + (e.clientX - resizeStartX))));
+      const colEl = table.querySelector(`col[data-col="${resizingCol}"]`);
+      const thEl = table.querySelector(`th[data-col-hdr="${resizingCol}"]`);
+      if (colEl) colEl.style.width = `${newW}px`;
+      if (thEl) thEl.style.width = `${newW}px`;
+      const sh = activeWorkbook ? ensureWorkbook(activeWorkbook) : null;
+      if (sh) {
+        if (!sh.colWidths) sh.colWidths = {};
+        sh.colWidths[resizingCol] = newW;
+      }
+      positionFillHandle?.();
+    });
+
     table.addEventListener('mouseover', (e) => {
       const td = e.target.closest('td[data-ref]');
       if (!td) return;
+      if (isFilling) {
+        const b = getSelectionBounds();
+        const p = parseRef(td.dataset.ref);
+        if (!b || !p) return;
+        clearFillPreview();
+        const vertDist = p.r > b.r1 ? p.r - b.r1 : (p.r < b.r0 ? b.r0 - p.r : 0);
+        const horzDist = p.c > b.c1 ? p.c - b.c1 : (p.c < b.c0 ? b.c0 - p.c : 0);
+        if (vertDist === 0 && horzDist === 0) { fillTargetEnd = null; return; }
+        if (vertDist >= horzDist) {
+          fillTargetDir = p.r > b.r1 ? 'down' : 'up';
+          fillTargetEnd = p.r;
+        } else {
+          fillTargetDir = p.c > b.c1 ? 'right' : 'left';
+          fillTargetEnd = p.c;
+        }
+        const targets = computeFillTargets(fillTargetDir, fillTargetEnd);
+        targets.forEach(t => table.querySelector(`td[data-ref="${t.ref}"]`)?.classList.add('fill-preview'));
+        if (fillTip && targets.length && viewport) {
+          const sh = ensureWorkbook(activeWorkbook);
+          const sampleRef = idxToCol(b.c0) + b.r0;
+          const drDir = fillTargetDir === 'down' ? 1 : (fillTargetDir === 'up' ? -1 : 0);
+          const dcDir = fillTargetDir === 'right' ? 1 : (fillTargetDir === 'left' ? -1 : 0);
+          const cnt = Math.abs(fillTargetEnd - (fillTargetDir === 'down' ? b.r1 : fillTargetDir === 'up' ? b.r0 : fillTargetDir === 'right' ? b.c1 : b.c0));
+          const previewArr = computeAutoFillSeries([sh.cells[sampleRef] ?? ''], cnt, dcDir, drDir, fillCopyOnly);
+          const lastT = targets[targets.length - 1];
+          const lastTd = table.querySelector(`td[data-ref="${lastT.ref}"]`);
+          if (lastTd && previewArr.length) {
+            const lr = lastTd.getBoundingClientRect();
+            const vr = viewport.getBoundingClientRect();
+            fillTip.textContent = `→ ${previewArr[previewArr.length - 1]}`;
+            fillTip.style.left = `${Math.round((lr.right - vr.left) + (viewport.scrollLeft || 0) + 6)}px`;
+            fillTip.style.top = `${Math.round((lr.top - vr.top) + (viewport.scrollTop || 0))}px`;
+            fillTip.classList.add('show');
+          }
+        }
+        return;
+      }
       if (isMovingRange) {
         if (td.dataset.ref !== moveTargetRef) {
           moveTargetRef = td.dataset.ref;
@@ -730,6 +1140,25 @@
     });
 
     document.addEventListener('mouseup', () => {
+      if (resizingCol >= 0) {
+        resizingCol = -1;
+        document.body.style.cursor = '';
+        if (resizeSnapshotBefore && activeWorkbook) {
+          undoHist.push(resizeSnapshotBefore);
+          if (undoHist.length > 40) undoHist.shift();
+          redoHist = [];
+          activeWorkbook.updatedAt = Date.now();
+          host.save();
+          positionFillHandle?.();
+        }
+        resizeSnapshotBefore = null;
+      }
+      if (isFilling) {
+        isFilling = false;
+        clearFillPreview();
+        if (fillTargetEnd !== null) applyAutoFill(fillTargetDir, fillTargetEnd, fillCopyOnly);
+        fillTargetEnd = null;
+      }
       if (isMovingRange) {
         isMovingRange = false;
         table.querySelectorAll('td.move-target').forEach(el => el.classList.remove('move-target'));
@@ -837,6 +1266,8 @@
       td.blur();
       const nextRef = idxToCol(nc) + nr;
       anchorCell = nextRef; endCell = nextRef;
+      updateSelectionStats(sh);
+      highlightSelection();
       const nextTd = table.querySelector(`td[data-ref="${nextRef}"]`);
       nextTd?.focus();
     });
@@ -1039,5 +1470,9 @@
     if (activeWorkbook) renderAll();
   }
 
-  window.OsmiumSheet = { init, open, setImage, contextActions, undo, redo, setReadOnly, getAnchor: () => anchorCell };
+  window.OsmiumSheet = {
+    init, open, setImage, contextActions, undo, redo, setReadOnly,
+    getAnchor: () => anchorCell,
+    _calc: { shiftFormulaRefs, computeAutoFillSeries }
+  };
 })();

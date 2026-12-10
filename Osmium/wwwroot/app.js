@@ -18,6 +18,9 @@
   const AUTO_SCRIPT_KEY = 'osmium_autoscript_v1';
   const PAPER_KEY = 'osmium_paper_v1';
   const UI_THEME_KEY = 'osmium_ui_theme_v1';
+  const OUTLINE_KEY = 'osmium_outline_v1';
+  const WORD_GOAL_KEY = 'osmium_word_goal_v1';
+  const TYPEWRITER_KEY = 'osmium_focus_mode_v1';
   const FOLDER_COLORS = ['#3b76f6', '#7c5cff', '#14b8a6', '#30d158', '#f59e0b', '#ec4899'];
   let items = [];
   let folders = [];
@@ -31,6 +34,9 @@
   let autoScriptEnabled = localStorage.getItem(AUTO_SCRIPT_KEY) !== 'off';
   let paperLightEnabled = localStorage.getItem(PAPER_KEY) !== 'dark';
   let uiLightTheme = localStorage.getItem(UI_THEME_KEY) !== 'dark';
+  let writeOutlineOpen = localStorage.getItem(OUTLINE_KEY) === 'on';
+  let writeWordGoal = Math.max(50, parseInt(localStorage.getItem(WORD_GOAL_KEY) || '500', 10) || 500);
+  let writeTypewriterFocus = localStorage.getItem(TYPEWRITER_KEY) === 'on';
   document.body.classList.toggle('paper-light', paperLightEnabled);
   document.body.classList.toggle('ui-light', uiLightTheme);
   let audioCtx = null;
@@ -1886,6 +1892,7 @@
 
   writeViewport.addEventListener('scroll', () => {
     if (typeof positionTableFloatBar === 'function' && activeTable) positionTableFloatBar();
+    syncActiveOutlineItem();
     if (Date.now() < manualRailLockUntil) return;
     const sheets = getSheets();
     setActivePageRailIdx(getCurrentVisiblePageIdx(sheets), sheets.length);
@@ -2719,8 +2726,12 @@
     resetHistory(getWriteHtml());
     applyPageConfig(cfg);
     updateWriteMetrics();
+    renderWriteOutline();
+    syncWriteOutlineUi();
+    syncTypewriterUi();
     switchView('write');
     ensureParagraphSeparator();
+    updateTypewriterFocus();
   }
 
   function syncSidebarTitle(id, title) {
@@ -5567,6 +5578,127 @@
     sel.addRange(r);
   }
 
+  let lastOutlineSig = '';
+  let outlineRefreshTimer = null;
+  let outlineHeadingEls = [];
+
+  function syncWriteOutlineUi() {
+    const panel = document.getElementById('writeOutlinePanel');
+    const btn = document.getElementById('btnWriteOutline');
+    if (panel) panel.classList.toggle('open', writeOutlineOpen);
+    if (btn) btn.classList.toggle('on', writeOutlineOpen);
+  }
+
+  function syncTypewriterUi() {
+    document.body.classList.toggle('write-focus-mode', writeTypewriterFocus);
+    document.getElementById('btnWriteTypewriter')?.classList.toggle('on', writeTypewriterFocus);
+  }
+
+  function updateTypewriterFocus() {
+    writeEditor.querySelectorAll('.focus-active-block').forEach(el => el.classList.remove('focus-active-block'));
+    if (!writeTypewriterFocus) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    let node = sel.anchorNode;
+    if (!node) return;
+    if (node.nodeType !== 1) node = node.parentElement;
+    const page = node?.closest?.('.osmium-page-inner');
+    if (!page || !writeEditor.contains(page)) return;
+    let block = node;
+    while (block && block.parentElement !== page) block = block.parentElement;
+    if (block && block.parentElement === page) block.classList.add('focus-active-block');
+  }
+
+  function renderWriteOutline() {
+    const list = document.getElementById('writeOutlineList');
+    if (!list) return;
+    const headings = [...writeEditor.querySelectorAll('h1, h2, h3')];
+    const sheets = getSheets();
+    const sig = headings.map(h => `${h.tagName}:${(h.textContent || '').trim()}`).join('|') + `@${sheets.length}`;
+    if (sig === lastOutlineSig && list.children.length) {
+      syncActiveOutlineItem();
+      return;
+    }
+    lastOutlineSig = sig;
+    outlineHeadingEls = headings;
+    list.innerHTML = '';
+
+    if (!headings.length) {
+      const em = document.createElement('div');
+      em.className = 'write-outline-empty';
+      em.innerHTML = '<div>Aucun titre (H1, H2, H3) détecté.</div><button class="pill-btn tactile" id="btnOutlineAddH1" style="margin-top:8px;justify-content:center">+ Ajouter un Titre 1</button>';
+      list.appendChild(em);
+      em.querySelector('#btnOutlineAddH1')?.addEventListener('click', () => {
+        focusWriteEditor();
+        document.execCommand('formatBlock', false, '<H1>');
+        updateWriteToolbarState();
+        renderWriteOutline();
+      });
+      return;
+    }
+
+    headings.forEach((h, idx) => {
+      const text = (h.textContent || '').trim() || `Section ${idx + 1}`;
+      const lvl = h.tagName === 'H1' ? 1 : h.tagName === 'H2' ? 2 : 3;
+      const sh = getSheetOfPage(h.closest('.osmium-page-inner'));
+      const pageNum = Math.max(1, sheets.indexOf(sh) + 1);
+      const btn = document.createElement('button');
+      btn.className = `outline-item outline-lvl-${lvl} tactile`;
+      btn.dataset.hidx = String(idx);
+      btn.innerHTML = `<span class="outline-item-dot"></span><span class="outline-item-text">${escapeHtml(text)}</span><span class="outline-item-page">p.${pageNum}</span>`;
+      btn.addEventListener('click', () => {
+        h.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        h.classList.remove('outline-target-flash');
+        void h.offsetWidth;
+        h.classList.add('outline-target-flash');
+        setTimeout(() => h.classList.remove('outline-target-flash'), 1200);
+        try {
+          const r = document.createRange();
+          r.selectNodeContents(h);
+          r.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+          updateTypewriterFocus();
+        } catch {}
+        list.querySelectorAll('.outline-item').forEach(o => o.classList.remove('active'));
+        btn.classList.add('active');
+        playSound('tap');
+      });
+      list.appendChild(btn);
+    });
+    syncActiveOutlineItem();
+  }
+
+  function syncActiveOutlineItem() {
+    const list = document.getElementById('writeOutlineList');
+    if (!list || !outlineHeadingEls.length || !writeOutlineOpen) return;
+    const vpTop = writeViewport.getBoundingClientRect().top + 110;
+    let activeIdx = 0;
+    outlineHeadingEls.forEach((h, idx) => {
+      if (!h.isConnected) return;
+      if (h.getBoundingClientRect().top <= vpTop) activeIdx = idx;
+    });
+    list.querySelectorAll('.outline-item').forEach((el, idx) => el.classList.toggle('active', idx === activeIdx));
+  }
+
+  function scheduleOutlineRefresh() {
+    clearTimeout(outlineRefreshTimer);
+    outlineRefreshTimer = setTimeout(() => {
+      if (writeOutlineOpen) renderWriteOutline();
+    }, 150);
+  }
+
+  function updateWriteGoalUi(words) {
+    const lbl = document.getElementById('wordGoalText');
+    const fill = document.getElementById('writeGoalFill');
+    const card = document.getElementById('writeGoalCard');
+    if (lbl) lbl.textContent = `${words} / ${writeWordGoal} mots`;
+    const pct = Math.min(100, Math.round((words / Math.max(1, writeWordGoal)) * 100));
+    if (fill) fill.style.width = `${pct}%`;
+    if (card) card.classList.toggle('achieved', words >= writeWordGoal);
+  }
+
   function updateWriteMetrics() {
     const txt = getPages().map(p => p.innerText || '').join(' ').trim();
     const words = txt ? txt.split(/\s+/).length : 0;
@@ -5574,6 +5706,8 @@
     document.getElementById('wordCount').textContent = words;
     document.getElementById('charCount').textContent = chars;
     document.getElementById('readTime').textContent = words === 0 ? '0 min' : `${Math.max(1, Math.ceil(words / 220))} min`;
+    updateWriteGoalUi(words);
+    scheduleOutlineRefresh();
   }
 
   function updateWriteToolbarState() {
@@ -5603,8 +5737,66 @@
     } catch {}
   }
 
-  writeEditor.addEventListener('keyup', updateWriteToolbarState);
-  writeEditor.addEventListener('mouseup', updateWriteToolbarState);
+  writeEditor.addEventListener('keyup', () => { updateWriteToolbarState(); updateTypewriterFocus(); });
+  writeEditor.addEventListener('mouseup', () => { updateWriteToolbarState(); updateTypewriterFocus(); });
+
+  document.getElementById('btnWriteOutline')?.addEventListener('click', () => {
+    writeOutlineOpen = !writeOutlineOpen;
+    localStorage.setItem(OUTLINE_KEY, writeOutlineOpen ? 'on' : 'off');
+    syncWriteOutlineUi();
+    if (writeOutlineOpen) {
+      lastOutlineSig = '';
+      renderWriteOutline();
+    }
+    playSound('switch');
+  });
+
+  document.getElementById('btnOutlineInsertToc')?.addEventListener('click', () => {
+    insertTableOfContents();
+    playSound('script');
+    showToast('Sommaire cliquable inséré');
+  });
+
+  document.getElementById('btnWriteTypewriter')?.addEventListener('click', () => {
+    writeTypewriterFocus = !writeTypewriterFocus;
+    localStorage.setItem(TYPEWRITER_KEY, writeTypewriterFocus ? 'on' : 'off');
+    syncTypewriterUi();
+    updateTypewriterFocus();
+    playSound('switch');
+    showToast(writeTypewriterFocus ? 'Mode Focus activé (paragraphe actif net)' : 'Mode Focus désactivé');
+  });
+
+  document.getElementById('btnEditWordGoal')?.addEventListener('click', () => {
+    const card = document.getElementById('writeGoalCard');
+    if (!card || card.querySelector('.write-goal-inline-input')) return;
+    const btn = document.getElementById('btnEditWordGoal');
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.min = '50';
+    inp.max = '100000';
+    inp.step = '50';
+    inp.value = String(writeWordGoal);
+    inp.className = 'write-goal-inline-input';
+    btn.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    const finish = (apply) => {
+      if (apply) {
+        const val = parseInt(inp.value, 10);
+        if (!isNaN(val) && val >= 50) {
+          writeWordGoal = Math.min(100000, val);
+          localStorage.setItem(WORD_GOAL_KEY, String(writeWordGoal));
+        }
+      }
+      inp.replaceWith(btn);
+      updateWriteMetrics();
+    };
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true), { once: true });
+  });
 
   document.querySelectorAll('#view-write .tb-btn[data-cmd]').forEach(b => {
     b.addEventListener('click', () => {
@@ -6314,6 +6506,8 @@
     const q = query.trim().toLowerCase();
     const actions = [
       { label: 'Nouveau dossier', hint: 'Organisation', run: () => openFolderModal('create') },
+      { label: 'Write : Plan du document & Objectif', hint: 'Sommaire', run: () => { if (!document.getElementById('view-write').classList.contains('active')) { const w = items.find(i => i.type === 'write'); if (w) openItem(w.id); } document.getElementById('btnWriteOutline')?.click(); } },
+      { label: 'Write : Mode Focus Paragraphe', hint: 'Focus', run: () => { document.getElementById('btnWriteTypewriter')?.click(); } },
       { label: 'Nouveau Osmium Write', hint: 'Traitement de texte', run: () => createItem('write') },
       { label: 'Nouveau Osmium Sheet', hint: 'Tableur', run: () => createItem('sheet') },
       { label: 'Nouveau Osmium Slide', hint: 'Présentation', run: () => createItem('slide') },
