@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -16,6 +16,9 @@
 
   <ItemGroup>
     <Resource Include="Assets\osmium.ico" />
+    <Resource Include="Assets\osmium-dark.ico" />
+    <Resource Include="Assets\osmium-logo.png" />
+    <Resource Include="Assets\osmium-logo-dark.png" />
   </ItemGroup>
 
   <ItemGroup>

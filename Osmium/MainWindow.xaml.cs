@@ -264,6 +264,18 @@ public partial class MainWindow : Window
             : System.Drawing.Color.FromArgb(245, 245, 242);
         try
         {
+            var logoUri = isDark
+                ? "pack://application:,,,/Assets/osmium-logo-dark.png"
+                : "pack://application:,,,/Assets/osmium-logo.png";
+            WindowBrandLogo.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(logoUri));
+            var icoUri = isDark
+                ? "pack://application:,,,/Assets/osmium-dark.ico"
+                : "pack://application:,,,/Assets/osmium.ico";
+            Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(icoUri));
+        }
+        catch { /* Ignore */ }
+        try
+        {
             var hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd != IntPtr.Zero)
             {

@@ -72,7 +72,7 @@
                     <Button Style="{StaticResource TrafficDotStyle}" Background="#28C840" Content="+" Click="BtnMaximize_Click" ToolTip="Agrandir / Restaurer" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <Image Source="pack://application:,,,/Assets/osmium.ico" Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="WindowBrandLogo" Source="pack://application:,,,/Assets/osmium-logo.png" Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="WindowBrandText"
                                Text="Osmium"
                                Foreground="#525766"
