@@ -1,0 +1,1124 @@
+/* ==========================================================================
+   OSMIUM DESIGN SYSTEM v2 — COMPONENT POLISH (Apple Pro / iWork / Freeform)
+   Scoped to @media screen so @media print & PDF export remain 100% untouched.
+   ========================================================================== */
+
+@media screen {
+  html, body {
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    letter-spacing: -0.006em;
+    background: var(--bg-app);
+    color: var(--text-primary);
+  }
+
+  /* Uniform 16px / 1.65px Apple SF Symbol weight icons */
+  svg.icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.65;
+  }
+  .tb-btn svg.icon,
+  .pill-btn svg.icon {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.65;
+  }
+
+  /* ------------------------------------------------------------------------
+     1. Restraint in Physics & Keyframes (Transform + Opacity ONLY, Zero Blur)
+     ------------------------------------------------------------------------ */
+  .tactile {
+    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(var(--mag-s, 1));
+    transition:
+      transform var(--dur-snappy) var(--spring-snappy),
+      background-color var(--dur-fast) var(--ease-out-quint),
+      border-color var(--dur-fast) var(--ease-out-quint),
+      color var(--dur-fast) var(--ease-out-quint),
+      box-shadow var(--dur-fast) var(--ease-out-quint);
+  }
+  /* No hover scaling on buttons/items; crisp 0.97 press compression */
+  .tactile:hover {
+    --mag-s: 1;
+  }
+  .tactile.mag-press,
+  .tactile:active {
+    --mag-s: 0.97 !important;
+    transition-duration: var(--dur-press);
+  }
+  /* Remove RGB flashlight halo from general controls; keep subtle sheen only on .app-card */
+  .tactile::after {
+    display: none;
+  }
+  .app-card.tactile::after {
+    display: block;
+    background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.06), transparent 70%);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  body.ui-light .app-card.tactile::after {
+    background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgba(47, 107, 255, 0.035), transparent 70%);
+  }
+
+  @keyframes dsViewIn {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes dsStaggerIn {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes dsPopIn {
+    0% { opacity: 0; transform: scale(0.96); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes dsPopOut {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.97); }
+  }
+  @keyframes dsToastIn {
+    0% { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }
+    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  }
+
+  .view-enter {
+    animation: dsViewIn 240ms var(--spring-smooth) both;
+  }
+  .stagger-in {
+    animation: dsStaggerIn 240ms var(--spring-smooth) both;
+    animation-delay: calc(var(--stagger, 0) * 18ms);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. App Shell, Translucent macOS Sidebar & Stage
+     ------------------------------------------------------------------------ */
+  .app-shell {
+    padding: 2px var(--sp-2) var(--sp-2);
+    gap: var(--sp-2);
+    background: var(--bg-app);
+  }
+
+  .sidebar {
+    width: 236px;
+    min-width: 236px;
+    padding: var(--sp-3);
+    gap: var(--sp-3);
+    background: var(--bg-sidebar);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    box-shadow: none;
+  }
+
+  .brand-header {
+    padding: 2px 2px var(--sp-1);
+  }
+  .brand-title {
+    font-size: var(--fs-headline);
+    font-weight: 650;
+    letter-spacing: -0.018em;
+    padding: var(--sp-1) var(--sp-2);
+    border-radius: var(--r-xs);
+    gap: var(--sp-2);
+  }
+  .brand-logo-wrap,
+  .brand-logo-img {
+    width: 22px;
+    height: 22px;
+  }
+  body:not(.ui-light) .logo-for-dark {
+    filter: none;
+  }
+
+  /* Monochrome sidebar icons, Cobalt only on active */
+  .nav-pills {
+    gap: 2px;
+  }
+  .nav-item {
+    padding: 7px 10px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-body);
+    font-weight: 500;
+    gap: 9px;
+  }
+  .nav-item svg.icon {
+    color: var(--text-secondary) !important;
+    transition: color var(--dur-fast) var(--ease-out-quint);
+  }
+  .nav-item.active {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .nav-item.active svg.icon {
+    color: var(--accent) !important;
+  }
+  .nav-item:hover {
+    background: var(--bg-hover);
+  }
+  .nav-item.active:hover {
+    background: transparent;
+  }
+
+  /* Liquid Pill Indicator — Calm Neutral Sidebar Pill & Crisp Segmented Thumb */
+  .liquid-pill-indicator {
+    border-radius: var(--r-xs);
+    background: var(--sidebar-pill-bg);
+    background-image: none;
+    border: 1px solid var(--sidebar-pill-border);
+    box-shadow: none;
+  }
+  .liquid-pill-indicator.is-morphing {
+    box-shadow: none;
+  }
+
+  .nav-badge {
+    font-size: var(--fs-footnote);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 7px;
+    border-radius: var(--r-pill);
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+  }
+  .nav-item.active .nav-badge {
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  .sidebar-section-header {
+    padding: var(--sp-1) var(--sp-2) 2px;
+  }
+  .sidebar-section-label {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .sidebar-add-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--r-xs);
+    border: none;
+    background: transparent;
+  }
+  .sidebar-add-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .mini-folder-row,
+  .mini-doc {
+    padding: 6px var(--sp-2);
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+  }
+  .mini-doc:hover {
+    transform: none;
+    border-color: transparent;
+    background: var(--bg-hover);
+  }
+  .mini-folder-row:hover {
+    border-color: transparent;
+    background: var(--bg-hover);
+  }
+  .mini-folder-count {
+    font-size: var(--fs-caption);
+    background: transparent;
+  }
+
+  .sidebar-footer {
+    padding-top: var(--sp-2);
+  }
+  .ram-pill {
+    font-size: var(--fs-footnote);
+    padding: 3px var(--sp-2);
+    border-radius: var(--r-xs);
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+  }
+  .ram-dot {
+    width: 6px;
+    height: 6px;
+    animation: none;
+    box-shadow: none;
+  }
+
+  .icon-pill-btn {
+    height: 26px;
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-xs);
+    font-size: var(--fs-footnote);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: none;
+  }
+  .icon-pill-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    box-shadow: none;
+  }
+
+  .stage {
+    background: var(--bg-stage);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Hub (Editorial Header, Clean Studio Cards, macOS Segmented Bar)
+     ------------------------------------------------------------------------ */
+  .hub-content {
+    padding: var(--sp-8) 36px 40px;
+    gap: var(--sp-6);
+  }
+  .hub-date {
+    font-family: var(--font-sans);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: var(--sp-1);
+    text-transform: uppercase;
+  }
+  .hub-h1 {
+    font-size: var(--fs-large-title);
+    font-weight: 700;
+    letter-spacing: -0.022em;
+  }
+  .hub-sub {
+    font-size: var(--fs-body);
+    color: var(--text-secondary);
+    margin-top: var(--sp-1);
+  }
+  .hub-sub code {
+    font-size: var(--fs-mono);
+    border-radius: var(--r-xs);
+  }
+
+  .app-cards-grid {
+    gap: var(--sp-3);
+  }
+  .app-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: var(--sp-4);
+    gap: var(--sp-2);
+    box-shadow: var(--shadow-sm);
+  }
+  .app-card:hover,
+  #createWrite:hover,
+  #createSheet:hover,
+  #createSlide:hover,
+  #createDraw:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 1.5px), 0);
+  }
+  .app-card:active {
+    transform: scale(0.985) !important;
+  }
+  .app-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-sm);
+    box-shadow: none;
+  }
+  .app-card:hover .app-icon {
+    transform: none;
+  }
+  .icon-write { background: var(--accent-soft); color: var(--accent); }
+  .icon-sheet { background: var(--green-soft); color: var(--green); }
+  .icon-slide { background: var(--blue-soft); color: var(--blue); }
+  .icon-draw  { background: rgba(20, 184, 166, 0.12); color: #0d9488; }
+  body:not(.ui-light) .icon-draw { color: #2dd4bf; }
+
+  .app-card-code {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    border: none;
+    background: var(--bg-surface);
+  }
+  .app-card-title {
+    font-size: var(--fs-headline);
+    font-weight: 600;
+    letter-spacing: -0.014em;
+    margin-top: 2px;
+  }
+  .app-card-desc {
+    font-size: var(--fs-callout);
+    line-height: 1.45;
+  }
+
+  /* macOS Segmented Control */
+  .segmented-bar {
+    background: var(--seg-track-bg);
+    border: none;
+    border-radius: var(--r-sm);
+    padding: 2px;
+    gap: 1px;
+    box-shadow: none;
+  }
+  .segmented-bar > .liquid-pill-indicator {
+    border-radius: 8px;
+    background: var(--seg-thumb-bg);
+    border: none;
+    box-shadow: var(--seg-thumb-shadow);
+  }
+  .seg-btn {
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: var(--fs-callout);
+    font-weight: 500;
+  }
+
+  .hub-search {
+    background: var(--bg-input);
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    padding: 6px 12px;
+    min-width: 240px;
+  }
+  .hub-search:focus-within {
+    background: var(--bg-panel);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .hub-search input {
+    font-size: var(--fs-callout);
+  }
+
+  /* Folders & File Cards */
+  .hub-section-title {
+    font-family: var(--font-sans);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .hub-breadcrumb {
+    border-radius: var(--r-sm);
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .hub-back-pill {
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+  }
+  .hub-folders-grid,
+  .hub-files-grid {
+    gap: var(--sp-3);
+  }
+  .folder-card,
+  .file-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: 14px var(--sp-4);
+    box-shadow: var(--shadow-sm);
+  }
+  .folder-card:hover,
+  .file-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
+  .folder-icon-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--r-sm);
+    border: none;
+    box-shadow: none;
+  }
+  .folder-card:hover .folder-icon-badge {
+    transform: none;
+  }
+  .folder-card-name,
+  .file-card-title {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .folder-card-count,
+  .file-card-meta {
+    font-size: var(--fs-footnote);
+    font-variant-numeric: tabular-nums;
+  }
+  .file-type-pill {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--r-xs);
+  }
+  .file-pin:hover {
+    transform: none;
+  }
+  .file-pin.pinned {
+    color: var(--orange);
+  }
+  .file-folder-chip {
+    font-size: var(--fs-caption);
+    border-radius: var(--r-xs);
+  }
+
+  /* Polished Empty States */
+  .hub-folders-empty {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: var(--sp-3) var(--sp-4);
+    font-size: var(--fs-callout);
+    background: var(--bg-surface);
+  }
+  .hub-empty-state {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--sp-8) var(--sp-6);
+    border-radius: var(--r-md);
+    border: 1px dashed var(--border-strong);
+    background: var(--bg-surface);
+    gap: var(--sp-2);
+  }
+  .hub-empty-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-sm);
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    margin-bottom: var(--sp-1);
+  }
+  .hub-empty-title {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .hub-empty-sub {
+    font-size: var(--fs-callout);
+    color: var(--text-secondary);
+    max-width: 340px;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Topbars (48px), Toolbars (44px) & 3-Tier Apple Buttons
+     ------------------------------------------------------------------------ */
+  .app-topbar {
+    min-height: 48px;
+    padding: var(--sp-2) var(--sp-4);
+    background: var(--bg-glass);
+    backdrop-filter: blur(28px) saturate(180%);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .title-input {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    border-radius: var(--r-xs);
+    padding: 4px var(--sp-2);
+  }
+  .title-input:focus {
+    background: var(--bg-panel);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .save-pill {
+    font-size: var(--fs-footnote);
+    border-radius: var(--r-xs);
+    padding: 2px var(--sp-2);
+    border: none;
+    background: var(--bg-surface);
+  }
+
+  /* Secondary Button (Default .pill-btn) */
+  .pill-btn {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+    font-weight: 500;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: none;
+  }
+  .pill-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    box-shadow: none;
+  }
+  .pill-btn.on {
+    background: var(--accent-soft);
+    border-color: rgba(47, 107, 255, 0.25);
+    color: var(--accent);
+    box-shadow: none;
+  }
+
+  /* Primary Button (.pill-accent) */
+  .pill-accent {
+    background: var(--accent);
+    border-color: transparent;
+    color: #ffffff;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+  }
+  .pill-accent:hover {
+    background: var(--accent-hover);
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgba(47, 107, 255, 0.26), inset 0 0.5px 0 rgba(255, 255, 255, 0.25);
+  }
+
+  .pill-select {
+    height: 28px;
+    padding: 0 24px 0 10px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+    box-shadow: none;
+  }
+
+  /* 44px Pages / Numbers Toolbar */
+  .toolbar {
+    min-height: 44px;
+    padding: 6px var(--sp-4);
+    gap: 3px;
+    background: var(--bg-glass);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  .tb-divider {
+    height: 16px;
+    margin: 0 4px;
+  }
+  .tb-btn {
+    height: 28px;
+    min-width: 28px;
+    padding: 0 7px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+  }
+  .tb-btn:hover {
+    background: var(--bg-hover);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .tb-btn.active,
+  .tb-autoscript.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .tb-select {
+    height: 28px;
+    padding: 0 22px 0 8px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+  }
+
+  .find-bar input {
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+  }
+  .find-bar input:focus {
+    background: var(--bg-panel);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
+  /* ------------------------------------------------------------------------
+     5. Write (Apple Pages Studio Desk, Realistic Paper Sheet, Calm Outline)
+     ------------------------------------------------------------------------ */
+  .write-viewport {
+    background: var(--bg-write-desk);
+    padding: var(--sp-6) var(--sp-6) 84px;
+  }
+  .osmium-page,
+  .osmium-page.orient-landscape-split.split-distinct .osmium-half-card {
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32), 0 20px 48px rgba(0, 0, 0, 0.45);
+  }
+  body.ui-light .osmium-page,
+  body.ui-light .osmium-page.orient-landscape-split.split-distinct .osmium-half-card {
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.08);
+  }
+
+  .write-outline-panel.open {
+    width: 236px;
+    min-width: 236px;
+    padding: var(--sp-3);
+  }
+  .write-outline-title,
+  .write-goal-lbl {
+    font-family: var(--font-sans);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.06em;
+  }
+  .outline-item {
+    border-radius: var(--r-xs);
+    font-size: var(--fs-callout);
+    padding: 6px var(--sp-2);
+  }
+  .outline-item.active {
+    box-shadow: none;
+    border-color: transparent;
+    color: var(--accent);
+  }
+  .outline-item.active .outline-item-dot {
+    box-shadow: none;
+  }
+  .write-goal-card {
+    border-radius: var(--r-sm);
+    padding: var(--sp-2) 10px;
+  }
+  .write-goal-fill {
+    background: var(--accent);
+  }
+
+  .page-rail-items {
+    box-shadow: var(--shadow-md);
+  }
+  .page-rail:hover .page-rail-items {
+    border-radius: var(--r-md);
+  }
+  .page-rail-item.active .page-rail-tick {
+    box-shadow: none;
+  }
+
+  .statusbar {
+    height: 32px;
+    padding: 0 var(--sp-4);
+    font-size: var(--fs-footnote);
+  }
+  .metric-pill {
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+  }
+
+  .img-float-bar,
+  .table-float-bar {
+    border-radius: var(--r-sm);
+    box-shadow: var(--shadow-lg);
+    padding: 4px 6px;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Calc (Apple Numbers Clean Grid, Matte Headers & Crisp Active Cell)
+     ------------------------------------------------------------------------ */
+  .formula-bar {
+    height: 40px;
+    padding: 0 var(--sp-4);
+    gap: var(--sp-2);
+  }
+  .cell-ref-badge {
+    border-radius: var(--r-xs);
+    font-size: var(--fs-mono);
+    padding: 3px var(--sp-2);
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
+    box-shadow: none;
+  }
+  .formula-input {
+    height: 28px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-mono);
+    padding: 0 10px;
+  }
+  .formula-input:focus {
+    background: var(--bg-panel);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
+  .sheet-viewport {
+    background: var(--bg-panel);
+  }
+  .sheet-table th,
+  .sheet-row-hdr {
+    background: var(--bg-app);
+    font-size: var(--fs-footnote);
+    font-weight: 500;
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
+  }
+  .sheet-table th.col-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .sheet-table td {
+    font-size: var(--fs-body);
+    border-color: var(--border-subtle);
+    transition: background-color 120ms var(--ease-out-quint);
+  }
+  .sheet-table td.in-range {
+    background: var(--accent-soft);
+  }
+  .sheet-table td.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+  }
+  .sheet-col-resizer:hover::after {
+    box-shadow: none;
+  }
+  .sheet-fill-handle {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+  }
+  .sheet-fill-tip {
+    border-radius: var(--r-xs);
+    box-shadow: var(--shadow-md);
+  }
+
+  .sheet-bottom-bar {
+    height: 36px;
+    padding: 0 var(--sp-4);
+  }
+  .sheet-tabs-bar {
+    gap: 2px;
+    background: var(--seg-track-bg);
+    padding: 2px;
+    border-radius: var(--r-xs);
+  }
+  .sheet-tabs-bar > .liquid-pill-indicator {
+    border-radius: 5px;
+    background: var(--seg-thumb-bg);
+    border: none;
+    box-shadow: var(--seg-thumb-shadow);
+  }
+  .sheet-tab {
+    border: none;
+    background: transparent;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: var(--fs-footnote);
+  }
+
+  /* ------------------------------------------------------------------------
+     7. Draw (Apple Freeform Floating Docks)
+     ------------------------------------------------------------------------ */
+  .draw-inspector {
+    border-radius: var(--r-md);
+    background: var(--bg-glass-solid);
+    background-image: none;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-lg);
+    padding: 10px var(--sp-3);
+  }
+  .draw-tool-dock {
+    border-radius: var(--r-md);
+    background: var(--bg-glass-solid);
+    background-image: none;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-lg);
+    padding: 4px 6px;
+  }
+  .draw-tool-dock > .liquid-pill-indicator {
+    border-radius: var(--r-sm);
+    background: var(--accent-soft);
+    border: none;
+  }
+  .draw-tool-btn {
+    border-radius: var(--r-sm);
+  }
+  .draw-tool-btn.active {
+    color: var(--accent);
+  }
+  .draw-tool-btn.active svg.icon {
+    transform: none;
+  }
+  .draw-zoom-dock {
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-md);
+  }
+  .draw-swatch.active {
+    box-shadow: 0 0 0 2px var(--accent);
+    transform: scale(1.08);
+  }
+  .draw-mode-pill {
+    border-radius: var(--r-pill);
+    box-shadow: var(--shadow-md);
+    color: var(--accent);
+  }
+
+  /* ------------------------------------------------------------------------
+     8. Menus, Popovers, Modals, Spotlight Pro & macOS Switches
+     ------------------------------------------------------------------------ */
+  .ios-context-menu,
+  .slash-menu,
+  .formula-suggest {
+    min-width: 212px;
+    padding: 4px;
+    border-radius: var(--r-sm);
+    background: var(--bg-glass-solid);
+    background-image: none;
+    backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+    gap: 1px;
+  }
+  .ios-context-menu.open,
+  .slash-menu.open,
+  .formula-suggest.open,
+  .ios-popover.open {
+    animation: dsPopIn 190ms var(--spring-smooth) both;
+  }
+  .ios-context-menu.is-closing,
+  .slash-menu.is-closing,
+  .ios-popover.is-closing {
+    animation: dsPopOut 120ms var(--ease-out-quint) forwards;
+  }
+
+  .ctx-item,
+  .slash-item,
+  .f-sug-item {
+    min-height: 26px;
+    padding: 5px 10px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-body);
+    transition: none;
+  }
+  .ctx-item:hover,
+  .slash-item:hover,
+  .slash-item.active,
+  .f-sug-item:hover {
+    background: var(--accent);
+    color: #ffffff;
+    transform: none;
+  }
+  .ctx-item:hover .ctx-kbd {
+    color: rgba(255, 255, 255, 0.85);
+    opacity: 1;
+  }
+  .ctx-kbd {
+    font-size: var(--fs-footnote);
+  }
+
+  .ios-popover {
+    border-radius: var(--r-md);
+    background: var(--bg-glass-solid);
+    background-image: none;
+    backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .modal-backdrop {
+    background: rgba(0, 0, 0, 0.30);
+    backdrop-filter: blur(6px);
+    padding-top: 13vh;
+  }
+  .modal-card {
+    border-radius: var(--r-md);
+    background: var(--bg-glass-solid);
+    background-image: none;
+    backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+    padding: var(--sp-5);
+    animation: dsPopIn 240ms var(--spring-bouncy) both;
+  }
+  .modal-backdrop.is-closing .modal-card {
+    animation: dsPopOut 120ms var(--ease-out-quint) forwards;
+  }
+
+  /* Spotlight Pro (Raycast / macOS Spotlight) */
+  #spotlightModal .modal-card {
+    padding: 0;
+    overflow: hidden;
+    max-width: 540px;
+  }
+  .spotlight-search-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px var(--sp-4);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .spotlight-search-head svg.icon {
+    width: 17px;
+    height: 17px;
+    color: var(--text-muted);
+  }
+  #spotlightModal .spotlight-input {
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-size: var(--fs-headline);
+    border-radius: 0;
+    box-shadow: none !important;
+  }
+  .spotlight-input {
+    border-radius: var(--r-sm);
+    font-size: var(--fs-body);
+    padding: 9px 12px;
+  }
+  .spotlight-input:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  #spotlightModal .spotlight-list {
+    margin-top: 0;
+    padding: 6px;
+    max-height: 300px;
+    gap: 2px;
+  }
+  .spot-item {
+    padding: 8px 10px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-body);
+  }
+  .spot-item:hover,
+  .spot-item.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .spot-item:hover span,
+  .spot-item.active span {
+    color: #ffffff !important;
+  }
+  .spotlight-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px var(--sp-4);
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    font-size: var(--fs-footnote);
+    color: var(--text-muted);
+  }
+  .spot-kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    color: var(--text-secondary);
+    margin-right: 3px;
+  }
+
+  /* macOS System Settings Switch */
+  .settings-row {
+    border-radius: var(--r-sm);
+  }
+  .ios-switch {
+    width: 38px;
+    height: 22px;
+    border: none;
+    background: rgba(120, 120, 128, 0.28);
+  }
+  .ios-switch::after {
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+  .ios-switch.on {
+    background: var(--accent);
+  }
+  .ios-switch.on::after {
+    transform: translateX(16px);
+  }
+
+  /* Toast Notification */
+  .ios-toast {
+    border-radius: var(--r-pill);
+    box-shadow: var(--shadow-lg);
+    font-size: var(--fs-callout);
+    padding: 7px 14px;
+  }
+  .ios-toast.show {
+    animation: dsToastIn 300ms var(--spring-bouncy) both;
+  }
+  .ios-toast-dot {
+    width: 6px;
+    height: 6px;
+    box-shadow: none;
+  }
+
+  /* ------------------------------------------------------------------------
+     9. Editorial Boot Splash (Restrained Brand Aura, 2px Track, Pure Fade)
+     ------------------------------------------------------------------------ */
+  @keyframes dsSplashIn {
+    0% { opacity: 0; transform: translateY(6px) scale(0.97); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .splash-screen {
+    background: var(--bg-app);
+    gap: var(--sp-4);
+    transition: opacity 280ms var(--ease-out-quint), visibility 280ms;
+  }
+  .splash-screen.hide {
+    opacity: 0;
+    transform: none;
+    filter: none;
+    visibility: hidden;
+  }
+  .splash-emblem {
+    width: 80px;
+    height: 80px;
+    animation: dsSplashIn 380ms var(--spring-smooth) both;
+  }
+  .splash-aura {
+    inset: -24px;
+    background: var(--brand-aura);
+    animation: none;
+    opacity: 1;
+  }
+  .splash-logo-img {
+    width: 72px;
+    height: 72px;
+    filter: none;
+  }
+  .splash-brand-lockup {
+    animation: dsSplashIn 420ms var(--spring-smooth) both;
+    gap: 3px;
+  }
+  .splash-wordmark {
+    font-size: var(--fs-title);
+    font-weight: 650;
+    letter-spacing: -0.022em;
+  }
+  .splash-subtitle {
+    font-size: var(--fs-caption);
+    letter-spacing: 0.12em;
+    font-weight: 500;
+  }
+  .splash-track {
+    width: 128px;
+    height: 2px;
+    box-shadow: none;
+  }
+  .splash-fill {
+    background: var(--accent);
+    box-shadow: none;
+    animation: splashBarFill 920ms var(--ease-out-quint) forwards;
+  }
+
+  /* ------------------------------------------------------------------------
+     10. Accessibility — Reduced Motion
+     ------------------------------------------------------------------------ */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}

@@ -1,8 +1,15 @@
 (() => {
-  const MAG_SELECTOR = '.pill-btn, .tb-btn, .nav-item, .seg-btn, .icon-pill-btn, .draw-tool-btn, .app-card, .folder-card, .file-card, .spot-item, .mini-doc, .mini-folder-row, .hub-back-pill';
+  // Subtle parallax reserved strictly for large Hub launcher cards (zero button drift)
+  const CARD_MAG_SELECTOR = '.app-card';
+  const PRESS_SELECTOR = '.pill-btn, .tb-btn, .nav-item, .seg-btn, .icon-pill-btn, .draw-tool-btn, .app-card, .folder-card, .file-card, .spot-item, .mini-doc, .mini-folder-row, .hub-back-pill';
+
   let activeMagEl = null;
   let rafId = 0;
   let pendingEvt = null;
+
+  function prefersReducedMotion() {
+    return !!(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  }
 
   function clearMag(el) {
     if (!el) return;
@@ -15,7 +22,7 @@
     rafId = 0;
     const e = pendingEvt;
     pendingEvt = null;
-    if (!e || !activeMagEl || !activeMagEl.isConnected) return;
+    if (!e || !activeMagEl || !activeMagEl.isConnected || prefersReducedMotion()) return;
     if (activeMagEl.disabled) { clearMag(activeMagEl); return; }
 
     const r = activeMagEl.getBoundingClientRect();
@@ -26,22 +33,17 @@
     activeMagEl.style.setProperty('--mx', `${lx.toFixed(1)}px`);
     activeMagEl.style.setProperty('--my', `${ly.toFixed(1)}px`);
 
-    const nx = ((e.clientX - (r.left + r.width / 2)) / Math.max(r.width / 2, 1));
-    const ny = ((e.clientY - (r.top + r.height / 2)) / Math.max(r.height / 2, 1));
-    const clampX = Math.max(-1, Math.min(1, nx));
-    const clampY = Math.max(-1, Math.min(1, ny));
+    const nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / Math.max(r.width / 2, 1)));
+    const ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / Math.max(r.height / 2, 1)));
 
-    let strength = 3.0;
-    if (activeMagEl.matches('.app-card, .folder-card, .file-card')) strength = 2.6;
-    else if (activeMagEl.matches('.mini-doc, .mini-folder-row')) strength = 1.6;
-
-    activeMagEl.style.setProperty('--mag-x', `${(clampX * strength).toFixed(2)}px`);
-    activeMagEl.style.setProperty('--mag-y', `${(clampY * strength).toFixed(2)}px`);
+    // Ultra-subtle 1px Apple TV / VisionOS card parallax
+    activeMagEl.style.setProperty('--mag-x', `${(nx * 1.0).toFixed(2)}px`);
+    activeMagEl.style.setProperty('--mag-y', `${(ny * 1.0).toFixed(2)}px`);
     activeMagEl.classList.add('mag-hover');
   }
 
   document.addEventListener('pointermove', (e) => {
-    const el = e.target.closest?.(MAG_SELECTOR);
+    const el = e.target.closest?.(CARD_MAG_SELECTOR);
     if (el !== activeMagEl) {
       clearMag(activeMagEl);
       activeMagEl = el && !el.closest('#writeEditor') ? el : null;
@@ -52,14 +54,9 @@
   }, { passive: true });
 
   document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest?.(MAG_SELECTOR);
+    const el = e.target.closest?.(PRESS_SELECTOR);
     if (el && !el.disabled && !el.closest('#writeEditor')) {
       el.classList.add('mag-press');
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        el.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
-        el.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
-      }
     }
   }, { passive: true });
 
@@ -104,7 +101,7 @@
     ind.style.height = `${targetH.toFixed(1)}px`;
     ind.style.opacity = '1';
 
-    const unchanged = !prev || (
+    const unchanged = !prev || prefersReducedMotion() || (
       Math.abs(prev.left - targetLeft) < 1 &&
       Math.abs(prev.top - targetTop) < 1 &&
       Math.abs(prev.width - targetW) < 1.5 &&
@@ -115,59 +112,31 @@
       return;
     }
 
-    const dx = targetLeft - prev.left;
-    const dy = targetTop - prev.top;
     const sx0 = Math.max(0.35, Math.min(2.8, prev.width / Math.max(1, targetW)));
     const sy0 = Math.max(0.35, Math.min(2.8, prev.height / Math.max(1, targetH)));
-
-    const horiz = Math.abs(dx) >= Math.abs(dy);
-    const stretchMain = horiz
-      ? Math.min(1.22, 1 + Math.abs(dx) / 240)
-      : Math.min(1.20, 1 + Math.abs(dy) / 180);
-    const midSx = ((sx0 + 1) / 2) * (horiz ? stretchMain : 0.94);
-    const midSy = ((sy0 + 1) / 2) * (horiz ? 0.91 : stretchMain);
-
-    const leadBiasX = Math.sign(dx) * Math.min(3.5, Math.abs(dx) * 0.035);
-    const leadBiasY = Math.sign(dy) * Math.min(3.0, Math.abs(dy) * 0.035);
 
     ind.classList.add('is-morphing');
     ind.style.transform = `translate3d(${targetLeft.toFixed(1)}px, ${targetTop.toFixed(1)}px, 0) scale(1, 1)`;
 
+    // Pure GPU transform glide (macOS Segmented Control — zero filter blur, zero slime distortion)
     if (typeof ind.animate === 'function') {
       ind.getAnimations().forEach(a => a.cancel());
       const anim = ind.animate([
         {
-          transform: `translate3d(${prev.left.toFixed(1)}px, ${prev.top.toFixed(1)}px, 0) scale(${sx0.toFixed(4)}, ${sy0.toFixed(4)})`,
-          filter: 'blur(0px)'
+          transform: `translate3d(${prev.left.toFixed(1)}px, ${prev.top.toFixed(1)}px, 0) scale(${sx0.toFixed(4)}, ${sy0.toFixed(4)})`
         },
         {
-          transform: `translate3d(${(prev.left + dx * 0.54).toFixed(1)}px, ${(prev.top + dy * 0.54).toFixed(1)}px, 0) scale(${midSx.toFixed(4)}, ${midSy.toFixed(4)})`,
-          filter: 'blur(0.55px)',
-          offset: 0.36
-        },
-        {
-          transform: `translate3d(${(targetLeft + leadBiasX).toFixed(1)}px, ${(targetTop + leadBiasY).toFixed(1)}px, 0) scale(${horiz ? '1.028' : '0.985'}, ${horiz ? '0.982' : '1.028'})`,
-          filter: 'blur(0px)',
-          offset: 0.72
-        },
-        {
-          transform: `translate3d(${(targetLeft - leadBiasX * 0.28).toFixed(1)}px, ${(targetTop - leadBiasY * 0.28).toFixed(1)}px, 0) scale(0.994, 1.005)`,
-          filter: 'blur(0px)',
-          offset: 0.88
-        },
-        {
-          transform: `translate3d(${targetLeft.toFixed(1)}px, ${targetTop.toFixed(1)}px, 0) scale(1, 1)`,
-          filter: 'blur(0px)'
+          transform: `translate3d(${targetLeft.toFixed(1)}px, ${targetTop.toFixed(1)}px, 0) scale(1, 1)`
         }
       ], {
-        duration: 440,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        duration: 250,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         fill: 'forwards'
       });
       anim.onfinish = () => ind.classList.remove('is-morphing');
       anim.oncancel = () => ind.classList.remove('is-morphing');
     } else {
-      setTimeout(() => ind.classList.remove('is-morphing'), 420);
+      setTimeout(() => ind.classList.remove('is-morphing'), 250);
     }
   }
 
@@ -209,8 +178,12 @@
     popover.style.transformOrigin = `${Math.round(cx - pr.left)}px ${Math.round(cy - pr.top)}px`;
   }
 
-  function closeAnimated(el, duration = 165) {
+  function closeAnimated(el, duration = 120) {
     if (!el || !el.classList.contains('open')) return;
+    if (prefersReducedMotion()) {
+      el.classList.remove('open', 'is-closing');
+      return;
+    }
     if (el.classList.contains('is-closing')) return;
     el.classList.add('is-closing');
     setTimeout(() => {
@@ -220,11 +193,12 @@
     }, duration);
   }
 
-  function staggerChildren(container, selector, maxItems = 14) {
-    if (!container) return;
+  function staggerChildren(container, selector, maxItems = 8) {
+    if (!container || prefersReducedMotion()) return;
     const nodes = container.querySelectorAll(selector);
+    const cap = Math.min(maxItems, 8);
     nodes.forEach((n, idx) => {
-      n.style.setProperty('--stagger', String(Math.min(idx, maxItems)));
+      n.style.setProperty('--stagger', String(Math.min(idx, cap)));
       n.classList.add('stagger-in');
     });
   }

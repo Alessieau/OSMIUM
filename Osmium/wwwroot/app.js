@@ -184,39 +184,39 @@
 
     if (kind === 'tap') {
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.018);
-      gain.gain.setValueAtTime(0.03, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
-      osc.start(now); osc.stop(now + 0.022);
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.016);
+      gain.gain.setValueAtTime(0.014, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+      osc.start(now); osc.stop(now + 0.02);
     } else if (kind === 'switch') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(510, now + 0.045);
-      gain.gain.setValueAtTime(0.024, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
-      osc.start(now); osc.stop(now + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(490, now + 0.04);
+      gain.gain.setValueAtTime(0.013, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.start(now); osc.stop(now + 0.055);
     } else if (kind === 'script') {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(760, now);
-      osc.frequency.exponentialRampToValueAtTime(1120, now + 0.024);
-      gain.gain.setValueAtTime(0.028, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-      osc.start(now); osc.stop(now + 0.03);
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.exponentialRampToValueAtTime(1060, now + 0.022);
+      gain.gain.setValueAtTime(0.014, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+      osc.start(now); osc.stop(now + 0.028);
     } else if (kind === 'save') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.setValueAtTime(783.99, now + 0.055);
-      gain.gain.setValueAtTime(0.032, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-      osc.start(now); osc.stop(now + 0.15);
+      osc.frequency.setValueAtTime(783.99, now + 0.05);
+      gain.gain.setValueAtTime(0.016, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      osc.start(now); osc.stop(now + 0.13);
     } else if (kind === 'error') {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(190, now);
-      osc.frequency.exponentialRampToValueAtTime(130, now + 0.1);
-      gain.gain.setValueAtTime(0.025, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-      osc.start(now); osc.stop(now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(130, now + 0.09);
+      gain.gain.setValueAtTime(0.015, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+      osc.start(now); osc.stop(now + 0.11);
     }
   }
 
@@ -898,21 +898,57 @@
       }
     }
 
+    const hubDateEl = document.getElementById('hubDateLabel');
+    if (hubDateEl) {
+      const dateFmt = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+      hubDateEl.textContent = `${dateFmt} · OSMIUM`;
+    }
+
     const sorted = [...items].sort((a, b) => b.updatedAt - a.updatedAt);
 
-    sorted
-      .filter(it => {
-        if (curFolder) {
-          if (it.folderId !== curFolder.id) return false;
-        } else if (!isFiltering) {
-          if (it.folderId) return false;
-        }
-        if (hubFilter === 'pinned' && !it.pinned) return false;
-        if ((hubFilter === 'write' || hubFilter === 'sheet' || hubFilter === 'slide' || hubFilter === 'draw') && it.type !== hubFilter) return false;
-        if (q && !it.title.toLowerCase().includes(q)) return false;
-        return true;
-      })
-      .forEach(item => {
+    const visibleDocs = sorted.filter(it => {
+      if (curFolder) {
+        if (it.folderId !== curFolder.id) return false;
+      } else if (!isFiltering) {
+        if (it.folderId) return false;
+      }
+      if (hubFilter === 'pinned' && !it.pinned) return false;
+      if ((hubFilter === 'write' || hubFilter === 'sheet' || hubFilter === 'slide' || hubFilter === 'draw') && it.type !== hubFilter) return false;
+      if (q && !it.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (!visibleDocs.length) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'hub-empty-state';
+      const emptyTitle = q
+        ? `Aucun résultat pour « ${hubSearchInput.value.trim()} »`
+        : curFolder
+          ? `« ${curFolder.name} » est vide`
+          : hubFilter === 'pinned'
+            ? 'Aucun favori épinglé'
+            : 'Aucun document hors dossier';
+      const emptySub = q
+        ? 'Essayez un autre mot-clé ou réinitialisez la recherche.'
+        : curFolder
+          ? 'Créez un document directement ici ou glissez-y une carte depuis l’Accueil.'
+          : hubFilter === 'pinned'
+            ? 'Cliquez sur l’étoile d’un document pour le retrouver ici.'
+            : 'Créez un nouveau document ci-dessus pour commencer.';
+      const btnLbl = q ? 'Effacer la recherche' : '+ Nouveau document Write';
+      emptyBox.innerHTML = `
+        <div class="hub-empty-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></div>
+        <div class="hub-empty-title">${escapeHtml(emptyTitle)}</div>
+        <div class="hub-empty-sub">${escapeHtml(emptySub)}</div>
+        <button class="pill-btn tactile" id="btnHubEmptyAction" style="margin-top:6px">${escapeHtml(btnLbl)}</button>
+      `;
+      grid.appendChild(emptyBox);
+      emptyBox.querySelector('#btnHubEmptyAction')?.addEventListener('click', () => {
+        if (q) { hubSearchInput.value = ''; renderHub(); hubSearchInput.focus(); }
+        else createItem('write');
+      });
+    } else {
+      visibleDocs.forEach(item => {
         const badgeColor = item.type === 'write' ? 'icon-write' : item.type === 'sheet' ? 'icon-sheet' : item.type === 'draw' ? 'icon-draw' : 'icon-slide';
         const label = item.type === 'write' ? 'Write' : item.type === 'sheet' ? 'Sheet' : item.type === 'draw' ? 'Draw' : 'Slide';
         const timeStr = new Date(item.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -944,6 +980,7 @@
         wireDraggableDoc(card, item.id);
         grid.appendChild(card);
       });
+    }
 
     if (!skipStagger && window.OsmiumLiquid?.staggerChildren) {
       if (foldersGrid && !curFolder) window.OsmiumLiquid.staggerChildren(foldersGrid, '.folder-card', 10);
@@ -6486,21 +6523,55 @@
     }
   });
 
-  // --- Spotlight Command Palette (Ctrl+K) ---
+  // --- Spotlight Command Palette (Ctrl+K) with Keyboard Navigation ---
   const spotlightModal = document.getElementById('spotlightModal');
   const spotlightInput = document.getElementById('spotlightInput');
   const spotlightList = document.getElementById('spotlightList');
+  let spotEntries = [];
+  let spotActiveIdx = 0;
+
+  function syncSpotlightActive() {
+    const btns = spotlightList.querySelectorAll('.spot-item');
+    btns.forEach((b, idx) => {
+      const on = idx === spotActiveIdx;
+      b.classList.toggle('active', on);
+      if (on) b.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
 
   function openSpotlight() {
     spotlightModal.classList.remove('is-closing');
     spotlightModal.classList.add('open');
     spotlightInput.value = '';
+    spotActiveIdx = 0;
     renderSpotlight('');
     spotlightInput.focus();
   }
   document.getElementById('btnSpotlight').addEventListener('click', openSpotlight);
   spotlightModal.addEventListener('click', (e) => { if (e.target === spotlightModal) closeOverlay(spotlightModal); });
-  spotlightInput.addEventListener('input', () => renderSpotlight(spotlightInput.value));
+  spotlightInput.addEventListener('input', () => {
+    spotActiveIdx = 0;
+    renderSpotlight(spotlightInput.value);
+  });
+  spotlightInput.addEventListener('keydown', (e) => {
+    if (!spotEntries.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      spotActiveIdx = (spotActiveIdx + 1) % spotEntries.length;
+      syncSpotlightActive();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      spotActiveIdx = (spotActiveIdx - 1 + spotEntries.length) % spotEntries.length;
+      syncSpotlightActive();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = spotEntries[spotActiveIdx];
+      if (chosen) {
+        closeOverlay(spotlightModal);
+        chosen.run();
+      }
+    }
+  });
 
   function renderSpotlight(query) {
     const q = query.trim().toLowerCase();
@@ -6515,22 +6586,33 @@
       { label: 'Ouvrir un fichier (.osmium / .osmiumlock / .csv)', hint: 'Ctrl+O', run: () => postNative({ action: 'openFile' }) },
       { label: 'Retour à l’Accueil Hub', hint: 'Hub', run: () => switchView('hub') },
       { label: soundEnabled ? 'Couper les micro-sons' : 'Activer les micro-sons', hint: 'Audio', run: () => swUiSound.click() },
-      { label: uiLightTheme ? 'Passer en thème Sombre (CRT)' : 'Passer en thème Blanc (Papier Suisse)', hint: 'Thème UI', run: toggleUiThemeAction },
-      { label: 'Paramètres Osmium', hint: '⚙', run: () => { syncSettingsUi(); settingsModal.classList.add('open'); } }
+      { label: uiLightTheme ? 'Passer en thème Sombre' : 'Passer en thème Clair', hint: 'Thème UI', run: toggleUiThemeAction },
+      { label: 'Paramètres Osmium', hint: 'Réglages', run: () => { syncSettingsUi(); settingsModal.classList.remove('is-closing'); settingsModal.classList.add('open'); } }
     ];
     const folderEntries = folders.map(f => ({ label: `Dossier : ${f.name}`, hint: 'DOSSIER', run: () => { activeFolderId = f.id; switchView('hub'); } }));
     const docEntries = items.map(it => ({ label: it.title, hint: it.type.toUpperCase(), run: () => openItem(it.id) }));
     const all = [...folderEntries, ...docEntries, ...actions].filter(e => !q || e.label.toLowerCase().includes(q) || e.hint.toLowerCase().includes(q));
 
+    spotEntries = all.slice(0, 10);
+    if (spotActiveIdx >= spotEntries.length) spotActiveIdx = 0;
+
     spotlightList.innerHTML = '';
-    all.slice(0, 10).forEach(entry => {
+    if (!spotEntries.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:18px 12px;text-align:center;font-size:12px;color:var(--text-muted)';
+      empty.textContent = 'Aucune commande ni document correspondant.';
+      spotlightList.appendChild(empty);
+      return;
+    }
+    spotEntries.forEach((entry, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'spot-item tactile';
+      btn.className = 'spot-item tactile' + (idx === spotActiveIdx ? ' active' : '');
       btn.innerHTML = `<span>${escapeHtml(entry.label)}</span><span style="font-size:11px;color:var(--text-muted)">${escapeHtml(entry.hint)}</span>`;
+      btn.addEventListener('mouseenter', () => { spotActiveIdx = idx; syncSpotlightActive(); });
       btn.addEventListener('click', () => { closeOverlay(spotlightModal); entry.run(); });
       spotlightList.appendChild(btn);
     });
-    window.OsmiumLiquid?.staggerChildren?.(spotlightList, '.spot-item', 10);
+    window.OsmiumLiquid?.staggerChildren?.(spotlightList, '.spot-item', 8);
   }
 
   // --- Security Lock Modal ---

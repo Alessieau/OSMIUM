@@ -1,0 +1,175 @@
+/* ==========================================================================
+   OSMIUM DESIGN SYSTEM v2 — TOKENS (Apple Pro / macOS Sequoia Discipline)
+   8 Typographic Roles · 4pt Grid · 4 Concentric Radii · Real linear() Springs
+   ========================================================================== */
+
+:root {
+  /* 1. Typographic Scale (8 roles max) */
+  --font-sans: "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI Variable Display", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+
+  --fs-large-title: 28px;
+  --fs-title: 20px;
+  --fs-headline: 15px;
+  --fs-body: 13px;
+  --fs-callout: 12px;
+  --fs-footnote: 11px;
+  --fs-caption: 10px;
+  --fs-mono: 11.5px;
+
+  /* 2. 4-Point Spatial Grid */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+
+  /* 3. 4 Concentric Radii (+ capsule pill) */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  /* 4. Real Physical CSS linear() Springs (120fps GPU, zero cartoon bounce) */
+  --spring-snappy: linear(0, 0.356 8.5%, 0.659 17.8%, 0.865 27.6%, 0.974 37.9%, 1.012 49.3%, 1.011 63%, 1.002 80%, 1);
+  --spring-smooth: linear(0, 0.245 7.4%, 0.517 16.1%, 0.742 25.8%, 0.892 36.6%, 0.967 48.8%, 0.993 63.2%, 0.999 80%, 1);
+  --spring-bouncy: linear(0, 0.388 8.2%, 0.728 17.1%, 0.958 26.5%, 1.038 36.8%, 1.033 48.2%, 1.008 62.5%, 0.998 78.5%, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --dur-press: 90ms;
+  --dur-fast: 180ms;
+  --dur-snappy: 220ms;
+  --dur-smooth: 300ms;
+  --dur-bouncy: 380ms;
+
+  /* Remap legacy curve aliases to restrained Apple physics */
+  --ios-spring: var(--spring-smooth);
+  --ios-bounce: var(--spring-snappy);
+  --ios-slime: var(--spring-smooth);
+
+  /* 5. Dark Theme (macOS Pro Dark — Deep Charcoal & Elevated Surfaces) */
+  --bg-app: #0b0b0d;
+  --bg-sidebar: rgba(24, 24, 27, 0.78);
+  --bg-stage: #131316;
+  --bg-panel: #1c1c1e;
+  --bg-elevated: #262629;
+  --bg-card: #19191c;
+  --bg-card-hover: #202024;
+  --bg-surface: rgba(255, 255, 255, 0.055);
+  --bg-hover: rgba(255, 255, 255, 0.082);
+  --bg-input: rgba(255, 255, 255, 0.06);
+  --bg-glass: rgba(24, 24, 27, 0.78);
+  --bg-glass-solid: rgba(28, 28, 31, 0.92);
+  --bg-write-desk: #0e0e11;
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-muted: #6e6e73;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --hairline-rim: inset 0 0.5px 0 rgba(255, 255, 255, 0.10);
+
+  /* Single Osmium Cobalt Accent + System Semantic Colors */
+  --accent: #4c8bff;
+  --accent-hover: #669cff;
+  --accent-violet: #4c8bff;
+  --accent-soft: rgba(76, 139, 255, 0.15);
+  --accent-tint: #74a7ff;
+  --blue: #0a84ff;
+  --blue-soft: rgba(10, 132, 255, 0.15);
+  --green: #32d74b;
+  --green-soft: rgba(50, 215, 75, 0.15);
+  --orange: #ff9f0a;
+  --red: #ff453a;
+
+  /* Focus Ring (macOS Aqua Cobalt Ring) */
+  --focus-ring: 0 0 0 3px rgba(76, 139, 255, 0.28);
+
+  /* Neutral Layered Shadows (Zero Colored Neon Glows) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 0.5px 0 rgba(255, 255, 255, 0.07);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24), inset 0 0.5px 0 rgba(255, 255, 255, 0.09);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.32), inset 0 0.5px 0 rgba(255, 255, 255, 0.11);
+
+  /* Segmented Control & Sidebar Active Thumb */
+  --seg-track-bg: rgba(255, 255, 255, 0.065);
+  --seg-thumb-bg: #2c2c30;
+  --seg-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  --sidebar-pill-bg: rgba(255, 255, 255, 0.09);
+  --sidebar-pill-border: rgba(255, 255, 255, 0.06);
+
+  /* Calm down legacy neon & halftone tokens everywhere by default */
+  --chromatic-glow: 0 0 0 transparent;
+  --rgb-matrix: none;
+  --halftone-dot: transparent;
+  --liquid-pill-bg: var(--sidebar-pill-bg);
+  --liquid-pill-border: var(--sidebar-pill-border);
+  --apple-panel-shadow: var(--shadow-sm);
+  --apple-hover-shadow: var(--shadow-md);
+
+  /* Brand-only subtle optical accent (Splash & Primary Brand Moments) */
+  --brand-aura: radial-gradient(circle, rgba(76, 139, 255, 0.24) 0%, rgba(124, 92, 255, 0.10) 48%, transparent 72%);
+}
+
+/* 6. Light Theme (macOS Sequoia Light — Crisp #F5F5F7 & Pure White Surfaces) */
+body.ui-light {
+  --bg-app: #f5f5f7;
+  --bg-sidebar: rgba(245, 245, 247, 0.82);
+  --bg-stage: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fcfcfd;
+  --bg-surface: rgba(0, 0, 0, 0.04);
+  --bg-hover: rgba(0, 0, 0, 0.062);
+  --bg-input: rgba(0, 0, 0, 0.045);
+  --bg-glass: rgba(255, 255, 255, 0.80);
+  --bg-glass-solid: rgba(255, 255, 255, 0.94);
+  --bg-write-desk: #ececef;
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-muted: #86868b;
+
+  --border-subtle: rgba(0, 0, 0, 0.075);
+  --border-strong: rgba(0, 0, 0, 0.135);
+  --hairline-rim: inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+
+  --accent: #2f6bff;
+  --accent-hover: #1d57eb;
+  --accent-violet: #2f6bff;
+  --accent-soft: rgba(47, 107, 255, 0.10);
+  --accent-tint: #2256db;
+  --blue: #007aff;
+  --blue-soft: rgba(0, 122, 255, 0.10);
+  --green: #34c759;
+  --green-soft: rgba(52, 199, 89, 0.12);
+  --orange: #ff9500;
+  --red: #ff3b30;
+
+  --focus-ring: 0 0 0 3px rgba(47, 107, 255, 0.24);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.14), 0 3px 10px rgba(0, 0, 0, 0.06);
+
+  --seg-track-bg: rgba(0, 0, 0, 0.055);
+  --seg-thumb-bg: #ffffff;
+  --seg-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --sidebar-pill-bg: rgba(0, 0, 0, 0.068);
+  --sidebar-pill-border: transparent;
+
+  --chromatic-glow: 0 0 0 transparent;
+  --rgb-matrix: none;
+  --halftone-dot: transparent;
+  --liquid-pill-bg: var(--sidebar-pill-bg);
+  --liquid-pill-border: var(--sidebar-pill-border);
+  --apple-panel-shadow: var(--shadow-sm);
+  --apple-hover-shadow: var(--shadow-md);
+
+  --brand-aura: radial-gradient(circle, rgba(47, 107, 255, 0.16) 0%, rgba(109, 40, 217, 0.06) 48%, transparent 72%);
+}

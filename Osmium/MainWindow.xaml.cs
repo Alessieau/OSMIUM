@@ -249,9 +249,9 @@ public partial class MainWindow : Window
 
     private void ApplyNativeTheme(bool isDark)
     {
-        var bgHex = isDark ? "#090A0E" : "#F5F5F2";
-        var borderHex = isDark ? "#26FFFFFF" : "#240F172A";
-        var txtHex = isDark ? "#9A9AA4" : "#525766";
+        var bgHex = isDark ? "#0B0B0D" : "#F5F5F7";
+        var borderHex = isDark ? "#16FFFFFF" : "#14000000";
+        var txtHex = isDark ? "#A1A1A6" : "#6E6E73";
         var bgBrush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bgHex));
         Background = bgBrush;
         OuterBorder.Background = bgBrush;
@@ -260,8 +260,8 @@ public partial class MainWindow : Window
         TitleBarGrid.Background = bgBrush;
         WindowBrandText.Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(txtHex));
         WebView.DefaultBackgroundColor = isDark
-            ? System.Drawing.Color.FromArgb(9, 10, 14)
-            : System.Drawing.Color.FromArgb(245, 245, 242);
+            ? System.Drawing.Color.FromArgb(11, 11, 13)
+            : System.Drawing.Color.FromArgb(245, 245, 247);
         try
         {
             var logoUri = isDark
