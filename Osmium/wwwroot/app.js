@@ -5736,12 +5736,38 @@
     if (card) card.classList.toggle('achieved', words >= writeWordGoal);
   }
 
+  let lastTotalWords = 0;
+  let lastTotalChars = 0;
+
+  function syncWriteCountersDisplay() {
+    const wcEl = document.getElementById('wordCount');
+    const ccEl = document.getElementById('charCount');
+    if (!wcEl || !ccEl) return;
+    let selTxt = '';
+    try {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.anchorNode && writeEditor.contains(sel.anchorNode)) {
+        selTxt = sel.toString().trim();
+      }
+    } catch {}
+    if (selTxt) {
+      const selWords = selTxt.split(/\s+/).length;
+      const selChars = selTxt.replace(/\s+/g, '').length;
+      wcEl.textContent = `${selWords} / ${lastTotalWords}`;
+      ccEl.textContent = `${selChars} / ${lastTotalChars}`;
+    } else {
+      wcEl.textContent = lastTotalWords;
+      ccEl.textContent = lastTotalChars;
+    }
+  }
+
   function updateWriteMetrics() {
     const txt = getPages().map(p => p.innerText || '').join(' ').trim();
     const words = txt ? txt.split(/\s+/).length : 0;
     const chars = txt.replace(/\s+/g, '').length;
-    document.getElementById('wordCount').textContent = words;
-    document.getElementById('charCount').textContent = chars;
+    lastTotalWords = words;
+    lastTotalChars = chars;
+    syncWriteCountersDisplay();
     document.getElementById('readTime').textContent = words === 0 ? '0 min' : `${Math.max(1, Math.ceil(words / 220))} min`;
     updateWriteGoalUi(words);
     scheduleOutlineRefresh();
@@ -5774,8 +5800,8 @@
     } catch {}
   }
 
-  writeEditor.addEventListener('keyup', () => { updateWriteToolbarState(); updateTypewriterFocus(); });
-  writeEditor.addEventListener('mouseup', () => { updateWriteToolbarState(); updateTypewriterFocus(); });
+  writeEditor.addEventListener('keyup', () => { updateWriteToolbarState(); updateTypewriterFocus(); syncWriteCountersDisplay(); });
+  writeEditor.addEventListener('mouseup', () => { updateWriteToolbarState(); updateTypewriterFocus(); syncWriteCountersDisplay(); });
 
   document.getElementById('btnWriteOutline')?.addEventListener('click', () => {
     writeOutlineOpen = !writeOutlineOpen;
@@ -5867,11 +5893,23 @@
     insertPremiumTable(2, 2);
   });
 
-  document.getElementById('writeZoom').addEventListener('input', (e) => {
+  const writeZoomEl = document.getElementById('writeZoom');
+  const zoomLabelEl = document.getElementById('zoomLabel');
+  writeZoomEl.addEventListener('input', (e) => {
     const z = e.target.value;
-    document.getElementById('zoomLabel').textContent = `${z}%`;
+    zoomLabelEl.textContent = `${z}%`;
     writeEditor.style.transform = `scale(${z / 100})`;
   });
+  if (zoomLabelEl) {
+    zoomLabelEl.style.cursor = 'pointer';
+    zoomLabelEl.title = 'Cliquer pour réinitialiser le zoom à 100 %';
+    zoomLabelEl.addEventListener('click', () => {
+      writeZoomEl.value = '100';
+      zoomLabelEl.textContent = '100%';
+      writeEditor.style.transform = 'scale(1)';
+      playSound('tap');
+    });
+  }
 
   document.getElementById('btnWriteTheme').addEventListener('click', () => {
     setPaperTheme(!paperLightEnabled);
