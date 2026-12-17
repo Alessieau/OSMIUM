@@ -951,7 +951,19 @@
       visibleDocs.forEach(item => {
         const badgeColor = item.type === 'write' ? 'icon-write' : item.type === 'sheet' ? 'icon-sheet' : item.type === 'draw' ? 'icon-draw' : 'icon-slide';
         const label = item.type === 'write' ? 'Write' : item.type === 'sheet' ? 'Sheet' : item.type === 'draw' ? 'Draw' : 'Slide';
-        const timeStr = new Date(item.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const dt = new Date(item.updatedAt || Date.now());
+        const now = new Date();
+        const hm = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const diffMs = now - dt;
+        const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startYest = startToday - 86400000;
+        const metaLabel = diffMs >= 0 && diffMs < 60000
+          ? 'À l’instant'
+          : dt.getTime() >= startToday
+            ? `Aujourd’hui · ${hm}`
+            : dt.getTime() >= startYest
+              ? `Hier · ${hm}`
+              : `${dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${hm}`;
         const parentFld = !curFolder && item.folderId ? folderMap.get(item.folderId) : null;
 
         const card = document.createElement('div');
@@ -964,7 +976,7 @@
           </div>
           <div class="file-card-title">${escapeHtml(item.title)}</div>
           <div class="file-card-footer">
-            <div class="file-card-meta">Modifié à ${timeStr}</div>
+            <div class="file-card-meta">${escapeHtml(metaLabel)}</div>
             ${parentFld ? `<span class="file-folder-chip" style="border-color:${hexAlpha(parentFld.color, 0.35)}">${escapeHtml(parentFld.name)}</span>` : ''}
           </div>
         `;
@@ -6788,10 +6800,14 @@
     } else if (e.ctrlKey && key === 'o') { e.preventDefault(); postNative({ action: 'openFile' }); }
     else if (e.ctrlKey && e.key === ',') { e.preventDefault(); document.execCommand('subscript', false, null); pushHistorySnapshot(true); }
     else if (e.ctrlKey && e.key === '.') { e.preventDefault(); document.execCommand('superscript', false, null); pushHistorySnapshot(true); }
-    else if (e.ctrlKey && key === 'f' && inWrite) {
+    else if (e.ctrlKey && (key === 'f' || key === 'h') && inWrite) {
       e.preventDefault();
       findBar.classList.remove('hidden');
-      document.getElementById('findInput').focus();
+      const fInp = document.getElementById('findInput');
+      const selStr = (window.getSelection()?.toString() || '').trim();
+      if (selStr && !selStr.includes('\n')) fInp.value = selStr;
+      if (key === 'h') document.getElementById('replaceInput').focus();
+      else { fInp.focus(); fInp.select(); }
     } else if (e.key === 'F11') { e.preventDefault(); document.getElementById('sidebar').classList.toggle('collapsed'); }
     else if (document.fullscreenElement === slideCanvas) {
       const item = items.find(i => i.id === activeId);
