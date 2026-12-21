@@ -1413,6 +1413,8 @@
       if (!fld) return;
       showContextMenu(e.clientX, e.clientY, [
         { label: 'Ouvrir dans l’Accueil', run: () => { activeFolderId = fid; switchView('hub'); } },
+        { label: 'Copier le dossier pour IA', run: () => copyAiContextQuick({ scope: 'folder', targetFolderId: fid }) },
+        { label: 'Aperçu & Export IA (.md)…', run: () => openAiExportModal({ scope: 'folder', targetFolderId: fid }) },
         '---',
         { label: 'Nouveau Write ici', run: () => createItem('write', fid) },
         { label: 'Nouveau Sheet ici', run: () => createItem('sheet', fid) },
@@ -1433,6 +1435,9 @@
       if (!item) return;
       showContextMenu(e.clientX, e.clientY, [
         { label: 'Ouvrir', run: () => openItem(id) },
+        { label: 'Copier pour IA', run: () => copyAiContextQuick({ scope: 'current', targetDocId: id }) },
+        { label: 'Aperçu & Export IA (.md)…', run: () => openAiExportModal({ scope: 'current', targetDocId: id }) },
+        '---',
         { label: 'Renommer', run: () => openRenameModal(id) },
         { label: 'Classer dans un dossier…', run: () => openMoveFolderModal(id) },
         ...(item.folderId ? [{ label: 'Retirer du dossier', run: () => moveDocToFolder(id, null) }] : []),
@@ -5932,49 +5937,454 @@
   });
 
   function htmlToMarkdown(root) {
+    const defsMap = new Map();
     const walk = (node) => {
-      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
-      if (node.nodeType !== Node.ELEMENT_NODE) return '';
-      if (node.classList?.contains('osmium-code-wrap')) {
-        const lang = node.dataset.lang && node.dataset.lang !== 'auto' ? node.dataset.lang : '';
+      if (!node) return '';
+      if (node.nodeType === 3) return node.textContent;
+      if (node.nodeType !== 1) return '';
+      const cl = node.classList;
+      if (cl?.contains('osmium-split-divider')) return '\n\n---\n\n';
+      if (cl?.contains('osmium-toc')) return '';
+      if (cl?.contains('osmium-code-wrap')) {
+        const lang = node.dataset?.lang && node.dataset.lang !== 'auto' ? node.dataset.lang : '';
         const pre = node.querySelector('.osmium-code-pre');
         return `\n\`\`\`${lang}\n${extractCodeText(pre).replace(/\n$/, '')}\n\`\`\`\n\n`;
       }
-      if (node.classList?.contains('osmium-code-head')) return '';
-      if (node.classList?.contains('osmium-attn-badge')) return '⚠ ';
-      if (node.classList?.contains('osmium-callout-title')) return '⚠ ';
-      if (node.classList?.contains('osmium-callout')) return `> ${[...node.childNodes].map(walk).join('').trim()}\n\n`;
-      const inner = [...node.childNodes].map(walk).join('');
+      if (cl?.contains('osmium-code-head')) return '';
+      if (cl?.contains('osmium-def-chip')) {
+        const term = (node.textContent || '').trim();
+        const def = (node.getAttribute('data-def') || '').replace(/\r\n/g, '\n').trim();
+        if (term && def && !defsMap.has(term)) defsMap.set(term, def);
+        return term ? `**${term}**` : '';
+      }
+      if (cl?.contains('osmium-tag')) {
+        const t = (node.textContent || '').trim();
+        return t ? `\`[${t}]\`` : '';
+      }
+      if (cl?.contains('osmium-attn-badge')) return '[Attention] ';
+      if (cl?.contains('osmium-callout-title')) return '';
+      if (cl?.contains('osmium-callout')) {
+        const isWarn = cl.contains('callout-warn');
+        const body = [...node.childNodes].map(walk).join('').trim();
+        const lines = body.split(/\r?\n/).map(l => `> ${l}`).join('\n');
+        return `\n> [!${isWarn ? 'WARNING' : 'NOTE'}]\n${lines}\n\n`;
+      }
+      if (cl?.contains('osmium-check-row')) {
+        const done = cl.contains('done');
+        const txtEl = node.querySelector('.osmium-check-text');
+        const txt = txtEl ? [...txtEl.childNodes].map(walk).join('').trim() : (node.textContent || '').trim();
+        return `- [${done ? 'x' : ' '}] ${txt}\n`;
+      }
+      if (cl?.contains('osmium-toggle')) {
+        const sumEl = node.querySelector('summary');
+        const bodyEl = node.querySelector('.osmium-toggle-body');
+        const sumTxt = sumEl ? (sumEl.textContent || '').trim() : 'Section';
+        const bodyTxt = bodyEl ? [...bodyEl.childNodes].map(walk).join('').trim() : '';
+        return `\n#### ▸ ${sumTxt}\n${bodyTxt}\n\n`;
+      }
+
       const tag = node.tagName;
-      if (tag === 'PRE') return `\n\`\`\`\n${extractCodeText(node).replace(/\n$/, '')}\n\`\`\`\n\n`;
-      if (tag === 'H1') return `# ${inner}\n\n`;
-      if (tag === 'H2') return `## ${inner}\n\n`;
-      if (tag === 'H3') return `### ${inner}\n\n`;
-      if (tag === 'P') return `${inner}\n\n`;
-      if (tag === 'STRONG' || tag === 'B') return `**${inner}**`;
-      if (tag === 'EM' || tag === 'I') return `*${inner}*`;
-      if (tag === 'CODE') return `\`${inner}\``;
-      if (tag === 'SUB') return `_{${inner}}`;
-      if (tag === 'SUP') return `^{${inner}}`;
-      if (tag === 'LI') return `- ${inner}\n`;
-      if (tag === 'UL' || tag === 'OL') return `${inner}\n`;
-      if (tag === 'BLOCKQUOTE') return `> ${inner}\n\n`;
-      if (tag === 'HR') return `---\n\n`;
+      if (tag === 'IMG') {
+        const alt = (node.getAttribute('alt') || '').trim();
+        return `\n[Image : ${alt || 'Illustration intégrée'}]\n`;
+      }
+      if (tag === 'BR') return '\n';
+      if (tag === 'PRE') {
+        if (cl?.contains('osmium-ascii')) return `\n\`\`\`text\n${(node.textContent || '').replace(/\n$/, '')}\n\`\`\`\n\n`;
+        return `\n\`\`\`\n${extractCodeText(node).replace(/\n$/, '')}\n\`\`\`\n\n`;
+      }
       if (tag === 'TABLE') {
-        const rows = [...node.querySelectorAll('tr')].map(tr =>
-          [...tr.children].filter(c => c.tagName === 'TD' || c.tagName === 'TH')
-            .map(c => c.innerText.replace(/\r?\n+/g, '<br>').replace(/\|/g, '\\|').trim())
-        ).filter(r => r.length > 0);
+        const rows = [...node.querySelectorAll('tr')].map(tr => {
+          const cells = [];
+          [...tr.children].filter(c => c.tagName === 'TD' || c.tagName === 'TH').forEach(c => {
+            const rawTxt = ([...c.childNodes].map(walk).join('') || c.textContent || '')
+              .replace(/\r?\n+/g, ' / ')
+              .replace(/\s+/g, ' ')
+              .replace(/\|/g, '\\|')
+              .trim();
+            const span = Math.max(1, parseInt(c.getAttribute('colspan') || '1', 10) || 1);
+            cells.push(rawTxt);
+            for (let s = 1; s < span; s++) cells.push('→');
+          });
+          return cells;
+        }).filter(r => r.length > 0);
         if (!rows.length) return '';
         const colCount = Math.max(...rows.map(r => r.length));
         const padRow = (r) => '| ' + Array.from({ length: colCount }, (_, i) => r[i] ?? '').join(' | ') + ' |';
         const sep = '| ' + Array.from({ length: colCount }, () => '---').join(' | ') + ' |';
         return '\n' + [padRow(rows[0]), sep, ...rows.slice(1).map(padRow)].join('\n') + '\n\n';
       }
+
+      const inner = [...node.childNodes].map(walk).join('');
+      if (tag === 'H1') return `\n# ${inner.trim()}\n\n`;
+      if (tag === 'H2') return `\n## ${inner.trim()}\n\n`;
+      if (tag === 'H3') return `\n### ${inner.trim()}\n\n`;
+      if (tag === 'P') return `${inner.trim()}\n\n`;
+      if (tag === 'DIV' && !node.className) return `${inner.trim()}\n`;
+      if (tag === 'STRONG' || tag === 'B') return inner.trim() ? `**${inner}**` : '';
+      if (tag === 'EM' || tag === 'I') return inner.trim() ? `*${inner}*` : '';
+      if (tag === 'CODE') return `\`${inner}\``;
+      if (tag === 'SUB') return `_{${inner}}`;
+      if (tag === 'SUP') return `^{${inner}}`;
+      if (tag === 'A') {
+        const href = node.getAttribute('href') || '';
+        return href ? `[${inner}](${href})` : inner;
+      }
+      if (tag === 'LI') return `- ${inner.trim()}\n`;
+      if (tag === 'UL' || tag === 'OL') return `\n${inner}\n`;
+      if (tag === 'BLOCKQUOTE') return `\n> ${inner.trim().replace(/\n/g, '\n> ')}\n\n`;
+      if (tag === 'HR') return `\n---\n\n`;
       return inner;
     };
-    return walk(root).trim();
+
+    let md = walk(root)
+      .replace(/\u00A0/g, ' ')
+      .replace(/\u200B/g, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    if (defsMap.size > 0) {
+      const glossLines = ['### Glossaire & Définitions intégrées'];
+      defsMap.forEach((def, term) => {
+        const cleanDef = def.split('\n').map(l => l.trim()).filter(Boolean).join(' — ');
+        glossLines.push(`- **${term}** : ${cleanDef}`);
+      });
+      md += `\n\n${glossLines.join('\n')}`;
+    }
+    return md;
   }
+
+  // --- Structured AI / LLM Context Serializer (Write, Calc, Slide, Draw, Folders & Workspace) ---
+  function serializeWriteHtmlForAi(htmlStr) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = htmlStr || '';
+    return htmlToMarkdown(tmp);
+  }
+
+  function serializeSlideForAi(item) {
+    const slides = Array.isArray(item.slides) ? item.slides : [];
+    if (!slides.length) return '*(Aucune diapositive)*';
+    return slides.map((s, idx) => {
+      const parts = [`### Diapositive ${idx + 1} : ${(s.title || 'Sans titre').trim()}`];
+      if (s.body && String(s.body).trim()) parts.push(String(s.body).trim());
+      if (s.image) parts.push('[Image / Illustration sur cette diapositive]');
+      return parts.join('\n');
+    }).join('\n\n');
+  }
+
+  function serializeDrawForAi(item) {
+    const els = Array.isArray(item.elements) ? item.elements : [];
+    if (!els.length) return '*(Toile Draw vide)*';
+    const shapes = [];
+    const arrows = [];
+    let freehandCount = 0;
+
+    els.forEach((el, idx) => {
+      if (!el || !el.type) return;
+      if (el.type === 'pen' || el.type === 'marker') { freehandCount++; return; }
+      if (el.type === 'arrow' || el.type === 'line') {
+        arrows.push(el);
+        return;
+      }
+      const x = Number(el.x) || 0, y = Number(el.y) || 0;
+      const w = Number(el.w) || 120, h = Number(el.h) || 60;
+      const txt = String(el.text || '').replace(/\s+/g, ' ').trim();
+      shapes.push({
+        idx: idx + 1,
+        id: `N${shapes.length + 1}`,
+        type: el.type,
+        label: txt,
+        cx: x + w / 2,
+        cy: y + h / 2,
+        x0: Math.min(x, x + w),
+        x1: Math.max(x, x + w),
+        y0: Math.min(y, y + h),
+        y1: Math.max(y, y + h)
+      });
+    });
+
+    const nearestShape = (px, py) => {
+      let best = null, bestD = 90;
+      shapes.forEach(s => {
+        const dx = px < s.x0 ? s.x0 - px : (px > s.x1 ? px - s.x1 : 0);
+        const dy = py < s.y0 ? s.y0 - py : (py > s.y1 ? py - s.y1 : 0);
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = s; }
+      });
+      return best;
+    };
+
+    const links = [];
+    arrows.forEach(a => {
+      const sx = Number(a.x) || 0, sy = Number(a.y) || 0;
+      const ex = sx + (Number(a.w) || 0), ey = sy + (Number(a.h) || 0);
+      const from = nearestShape(sx, sy);
+      const to = nearestShape(ex, ey);
+      const arrowLbl = String(a.text || '').trim();
+      if (from && to && from !== to) {
+        links.push({ from, to, dir: a.type === 'arrow', label: arrowLbl });
+      }
+    });
+
+    const out = [];
+    const labeled = shapes.filter(s => s.label);
+    if (labeled.length) {
+      out.push('**Éléments & Textes du schéma :**');
+      labeled.forEach(s => {
+        const kind = s.type === 'sticky' ? 'Note' : s.type === 'diamond' ? 'Décision' : s.type === 'text' ? 'Texte' : 'Bloc';
+        out.push(`- [${s.id} · ${kind}] ${s.label}`);
+      });
+    }
+    if (links.length) {
+      out.push('\n**Connexions détectées (Mermaid) :**');
+      const mLines = ['```mermaid', 'flowchart LR'];
+      links.forEach(l => {
+        const fTxt = (l.from.label || l.from.type).replace(/"/g, "'");
+        const tTxt = (l.to.label || l.to.type).replace(/"/g, "'");
+        const op = l.dir ? (l.label ? `-->|"${l.label.replace(/"/g, "'")}"|` : '-->') : '---';
+        mLines.push(`  ${l.from.id}["${fTxt}"] ${op} ${l.to.id}["${tTxt}"]`);
+      });
+      mLines.push('```');
+      out.push(mLines.join('\n'));
+    }
+    const metaCounts = [];
+    const unlabeledCount = shapes.length - labeled.length;
+    if (unlabeledCount > 0) metaCounts.push(`${unlabeledCount} forme(s) géométrique(s) sans texte`);
+    if (freehandCount > 0) metaCounts.push(`${freehandCount} tracé(s) à main levée`);
+    if (metaCounts.length) out.push(`\n*(Éléments visuels additionnels : ${metaCounts.join(', ')})*`);
+
+    return out.join('\n').trim() || '*(Schéma graphique sans texte)*';
+  }
+
+  function serializeItemForAi(item) {
+    if (!item) return '';
+    if (item.type === 'write') {
+      const isLiveWrite = item.id === activeId && document.getElementById('view-write')?.classList.contains('active');
+      if (isLiveWrite) return htmlToMarkdown(writeEditor) || '*(Document vide)*';
+      return serializeWriteHtmlForAi(item.content || '') || '*(Document vide)*';
+    }
+    if (item.type === 'sheet') {
+      return window.OsmiumSheet?.toAiMarkdown?.(item) || '*(Feuille vide)*';
+    }
+    if (item.type === 'slide') {
+      return serializeSlideForAi(item);
+    }
+    if (item.type === 'draw') {
+      return serializeDrawForAi(item);
+    }
+    return '';
+  }
+
+  function buildAiContextBundle(opts = {}) {
+    const scope = opts.scope || 'all';
+    const format = opts.format || 'xml-md';
+    const folderMap = new Map(folders.map(f => [f.id, f]));
+    let targetItems = [];
+    let bundleTitle = 'Espace Osmium';
+
+    if (scope === 'current') {
+      const docId = opts.targetDocId || activeId || items[0]?.id;
+      const found = items.find(i => i.id === docId);
+      if (found) {
+        targetItems = [found];
+        bundleTitle = found.title || 'Document Osmium';
+      }
+    } else if (scope === 'folder') {
+      const fid = opts.targetFolderId || activeFolderId || folders[0]?.id;
+      const fld = fid ? folderMap.get(fid) : null;
+      if (fld) {
+        targetItems = items.filter(i => i.folderId === fld.id);
+        bundleTitle = `Dossier — ${fld.name}`;
+      }
+    } else if (scope === 'pinned') {
+      targetItems = items.filter(i => i.pinned);
+      bundleTitle = 'Favoris Osmium';
+    } else {
+      targetItems = [...items];
+      bundleTitle = 'Tout l’espace Osmium';
+    }
+
+    targetItems = [...targetItems].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+    if (!targetItems.length) {
+      return { text: `*(Aucun document trouvé pour le périmètre « ${bundleTitle} »)*`, words: 0, tokens: 0, count: 0, title: bundleTitle };
+    }
+
+    const renderedDocs = targetItems.map((it, idx) => {
+      const fldName = it.folderId ? (folderMap.get(it.folderId)?.name || '') : '';
+      const body = serializeItemForAi(it);
+      return {
+        index: idx + 1,
+        type: (it.type || 'write').toUpperCase(),
+        title: it.title || 'Sans titre',
+        folder: fldName,
+        pinned: !!it.pinned,
+        body
+      };
+    });
+
+    let fullText = '';
+    if (format === 'xml-md') {
+      const lines = [
+        `<osmium_context title="${bundleTitle.replace(/"/g, "'")}" documents="${renderedDocs.length}">`
+      ];
+      if (renderedDocs.length > 1) {
+        lines.push('  <index>');
+        renderedDocs.forEach(d => {
+          lines.push(`    - [${d.index}] (${d.type}${d.folder ? ` · ${d.folder}` : ''}) ${d.title}`);
+        });
+        lines.push('  </index>');
+      }
+      renderedDocs.forEach(d => {
+        const folderAttr = d.folder ? ` folder="${d.folder.replace(/"/g, "'")}"` : '';
+        lines.push(`\n<document index="${d.index}" type="${d.type}" title="${d.title.replace(/"/g, "'")}"${folderAttr}>`);
+        lines.push(d.body);
+        lines.push('</document>');
+      });
+      lines.push('\n</osmium_context>');
+      fullText = lines.join('\n');
+    } else {
+      const lines = [
+        `# ${bundleTitle}`,
+        `> Export structuré Osmium · ${renderedDocs.length} document${renderedDocs.length > 1 ? 's' : ''}`
+      ];
+      if (renderedDocs.length > 1) {
+        lines.push('\n## Sommaire');
+        renderedDocs.forEach(d => {
+          lines.push(`${d.index}. **[${d.type}] ${d.title}**${d.folder ? ` *(Dossier : ${d.folder})*` : ''}`);
+        });
+      }
+      renderedDocs.forEach(d => {
+        lines.push(`\n---\n\n## [${d.type}] ${d.title}${d.folder ? ` *(Dossier : ${d.folder})*` : ''}\n`);
+        lines.push(d.body);
+      });
+      fullText = lines.join('\n');
+    }
+
+    const trimmed = fullText.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    const tokens = trimmed ? Math.max(1, Math.round(trimmed.length / 3.8)) : 0;
+    return { text: trimmed, words, tokens, count: renderedDocs.length, title: bundleTitle };
+  }
+
+  window.OsmiumAiExport = {
+    serializeWriteHtmlForAi,
+    serializeSlideForAi,
+    serializeDrawForAi,
+    serializeItemForAi,
+    buildAiContextBundle
+  };
+
+  // --- AI Export Modal & Quick Copy Wiring ---
+  const aiExportModal = document.getElementById('aiExportModal');
+  const aiScopeSelect = document.getElementById('aiScopeSelect');
+  const aiFormatSelect = document.getElementById('aiFormatSelect');
+  const aiExportPreview = document.getElementById('aiExportPreview');
+  const aiExportStatsPill = document.getElementById('aiExportStatsPill');
+  let aiModalTargetDocId = null;
+  let aiModalTargetFolderId = null;
+  let lastAiBundle = null;
+
+  function refreshAiExportModalPreview() {
+    if (!aiScopeSelect || !aiFormatSelect || !aiExportPreview) return;
+    lastAiBundle = buildAiContextBundle({
+      scope: aiScopeSelect.value,
+      format: aiFormatSelect.value,
+      targetDocId: aiModalTargetDocId,
+      targetFolderId: aiModalTargetFolderId
+    });
+    aiExportPreview.value = lastAiBundle.text;
+    if (aiExportStatsPill) {
+      aiExportStatsPill.textContent = `${lastAiBundle.count} doc${lastAiBundle.count > 1 ? 's' : ''} · ${lastAiBundle.words} mots · ~${lastAiBundle.tokens} tokens`;
+    }
+  }
+
+  function openAiExportModal(opts = {}) {
+    if (!aiExportModal) return;
+    aiModalTargetDocId = opts.targetDocId || activeId || items[0]?.id || null;
+    aiModalTargetFolderId = opts.targetFolderId || activeFolderId || folders[0]?.id || null;
+
+    if (aiScopeSelect) {
+      const curOpt = aiScopeSelect.querySelector('option[value="current"]');
+      const fldOpt = aiScopeSelect.querySelector('option[value="folder"]');
+      const targetDoc = aiModalTargetDocId ? items.find(i => i.id === aiModalTargetDocId) : null;
+      const targetFld = aiModalTargetFolderId ? folders.find(f => f.id === aiModalTargetFolderId) : null;
+      if (curOpt) curOpt.textContent = targetDoc ? `Document : ${targetDoc.title.slice(0, 28)}` : 'Document actif';
+      if (fldOpt) {
+        fldOpt.disabled = !targetFld;
+        fldOpt.textContent = targetFld ? `Dossier : ${targetFld.name.slice(0, 26)}` : 'Dossier (aucun)';
+      }
+      let nextScope = opts.scope || 'all';
+      if (nextScope === 'folder' && !targetFld) nextScope = 'all';
+      if (nextScope === 'current' && !targetDoc) nextScope = 'all';
+      aiScopeSelect.value = nextScope;
+    }
+
+    refreshAiExportModalPreview();
+    aiExportModal.classList.remove('is-closing');
+    aiExportModal.classList.add('open');
+  }
+
+  async function copyAiContextQuick(opts = {}) {
+    const bundle = buildAiContextBundle({ format: 'xml-md', ...opts });
+    try {
+      await navigator.clipboard.writeText(bundle.text);
+      playSound('save');
+      showToast(`Copié pour l’IA (${bundle.words} mots · ~${bundle.tokens} tokens)`);
+    } catch {
+      openAiExportModal(opts);
+      aiExportPreview?.select();
+    }
+  }
+
+  aiScopeSelect?.addEventListener('change', refreshAiExportModalPreview);
+  aiFormatSelect?.addEventListener('change', refreshAiExportModalPreview);
+  document.getElementById('btnAiExportClose')?.addEventListener('click', () => closeOverlay(aiExportModal));
+  aiExportModal?.addEventListener('click', (e) => { if (e.target === aiExportModal) closeOverlay(aiExportModal); });
+
+  document.getElementById('btnAiExportCopy')?.addEventListener('click', async () => {
+    if (!lastAiBundle) refreshAiExportModalPreview();
+    try {
+      await navigator.clipboard.writeText(lastAiBundle.text);
+      playSound('save');
+      showToast(`Contexte IA copié (~${lastAiBundle.tokens} tokens) — prêt à coller`);
+      closeOverlay(aiExportModal);
+    } catch {
+      aiExportPreview?.focus();
+      aiExportPreview?.select();
+      document.execCommand('copy');
+      showToast('Contexte IA copié dans le presse-papiers');
+    }
+  });
+
+  document.getElementById('btnAiExportDownload')?.addEventListener('click', () => {
+    if (!lastAiBundle) refreshAiExportModalPreview();
+    const safeName = (lastAiBundle.title || 'Contexte-Osmium-IA').replace(/[\\/:*?"<>|]+/g, '-');
+    postNative({ action: 'saveFile', name: `${safeName} (Contexte IA)`, content: lastAiBundle.text, ext: '.md' });
+    closeOverlay(aiExportModal);
+  });
+
+  document.getElementById('btnHubAiExport')?.addEventListener('click', () => {
+    openAiExportModal({ scope: activeFolderId ? 'folder' : 'all', targetFolderId: activeFolderId });
+  });
+  document.getElementById('btnHubFolderAi')?.addEventListener('click', () => {
+    if (activeFolderId) openAiExportModal({ scope: 'folder', targetFolderId: activeFolderId });
+  });
+  document.getElementById('expAiCopy')?.addEventListener('click', () => {
+    exportPopover.classList.remove('open');
+    copyAiContextQuick({ scope: 'current', targetDocId: activeId });
+  });
+  document.getElementById('expAiModal')?.addEventListener('click', () => {
+    exportPopover.classList.remove('open');
+    openAiExportModal({ scope: 'current', targetDocId: activeId });
+  });
+  document.getElementById('btnSheetAi')?.addEventListener('click', () => {
+    openAiExportModal({ scope: 'current', targetDocId: activeId });
+  });
+  document.getElementById('btnSlideAi')?.addEventListener('click', () => {
+    openAiExportModal({ scope: 'current', targetDocId: activeId });
+  });
 
   const exportPopover = document.getElementById('exportPopover');
   document.getElementById('btnWriteExport').addEventListener('click', (e) => {
@@ -6554,6 +6964,7 @@
     triggerImagePicker,
     showToast,
     playSound,
+    openAiExport: (drawDoc) => openAiExportModal({ scope: 'current', targetDocId: drawDoc?.id || activeId }),
     syncTitle: (id, title) => {
       syncSidebarTitle(id, title);
       postNative({ action: 'setTitle', title: `${title} — Osmium` });
@@ -6626,6 +7037,9 @@
   function renderSpotlight(query) {
     const q = query.trim().toLowerCase();
     const actions = [
+      { label: 'Exporter tout l’espace pour IA (ChatGPT / Claude / Gemini)', hint: 'Export IA', run: () => openAiExportModal({ scope: 'all' }) },
+      { label: 'Copier tout l’espace Osmium pour l’IA', hint: 'Presse-papiers IA', run: () => copyAiContextQuick({ scope: 'all' }) },
+      ...(activeId ? [{ label: 'Copier le document actif pour l’IA', hint: 'Prompt IA', run: () => copyAiContextQuick({ scope: 'current', targetDocId: activeId }) }] : []),
       { label: 'Nouveau dossier', hint: 'Organisation', run: () => openFolderModal('create') },
       { label: 'Write : Plan du document & Objectif', hint: 'Sommaire', run: () => { if (!document.getElementById('view-write').classList.contains('active')) { const w = items.find(i => i.type === 'write'); if (w) openItem(w.id); } document.getElementById('btnWriteOutline')?.click(); } },
       { label: 'Write : Mode Focus Paragraphe', hint: 'Focus', run: () => { document.getElementById('btnWriteTypewriter')?.click(); } },
@@ -6699,6 +7113,7 @@
     else if (inDraw && window.OsmiumDraw?.handleKeydown?.(e)) { return; }
     else if (e.key === 'Escape') {
       closeOverlay(spotlightModal);
+      closeOverlay(aiExportModal);
       closeOverlay(lockModal);
       closeOverlay(renameModal);
       closeOverlay(folderModal);

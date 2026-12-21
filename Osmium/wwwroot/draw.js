@@ -1126,6 +1126,10 @@
       if (!e.target.closest('#drawExportPopover') && !e.target.closest('#btnDrawExport')) window.OsmiumLiquid?.closeAnimated?.(expPop);
     });
 
+    document.getElementById('expDrawAi')?.addEventListener('click', () => {
+      expPop?.classList.remove('open', 'is-closing');
+      host?.openAiExport?.(doc);
+    });
     document.getElementById('expDrawSvg')?.addEventListener('click', () => {
       expPop?.classList.remove('open');
       host?.postNative?.({ action: 'saveFile', name: doc?.title || 'Dessin', content: buildStandaloneSvgString(), ext: '.svg' });

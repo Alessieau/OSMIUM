@@ -1470,8 +1470,93 @@
     if (activeWorkbook) renderAll();
   }
 
+  function toAiMarkdown(workbookItem) {
+    if (!workbookItem) return '';
+    const prevWb = activeWorkbook;
+    try {
+      const sheets = Array.isArray(workbookItem.sheets) && workbookItem.sheets.length
+        ? workbookItem.sheets
+        : [{ name: 'Feuille 1', cells: workbookItem.cells || {}, styles: workbookItem.styles || {}, images: workbookItem.images || {} }];
+      activeWorkbook = { ...workbookItem, sheets };
+      const sections = [];
+
+      sheets.forEach((sh, sIdx) => {
+        const cells = sh.cells || {};
+        const styles = sh.styles || {};
+        const images = sh.images || {};
+        let maxC = -1, maxR = 0;
+        const formulas = [];
+
+        Object.keys({ ...cells, ...images }).forEach(ref => {
+          const raw = cells[ref];
+          const hasImg = !!images[ref];
+          if (!hasImg && (raw === undefined || String(raw).trim() === '')) return;
+          const p = parseRef(ref);
+          if (!p) return;
+          if (p.c > maxC) maxC = p.c;
+          if (p.r > maxR) maxR = p.r;
+        });
+
+        const sheetTitle = sh.name || `Feuille ${sIdx + 1}`;
+        if (maxC < 0 || maxR < 1) {
+          sections.push(`### ${sheetTitle}\n*(Feuille vide)*`);
+          return;
+        }
+
+        const tableRows = [];
+        const headerCols = ['Ligne'];
+        for (let c = 0; c <= maxC; c++) headerCols.push(idxToCol(c));
+        tableRows.push('| ' + headerCols.join(' | ') + ' |');
+        tableRows.push('| ' + headerCols.map(() => '---').join(' | ') + ' |');
+
+        for (let r = 1; r <= maxR; r++) {
+          const rowVals = [String(r)];
+          let rowHasContent = false;
+          for (let c = 0; c <= maxC; c++) {
+            const ref = idxToCol(c) + r;
+            if (images[ref]) {
+              rowVals.push('[Image]');
+              rowHasContent = true;
+              continue;
+            }
+            const raw = cells[ref];
+            if (raw !== undefined && String(raw).startsWith('=')) {
+              const ev = resolveCell(ref, sh);
+              formulas.push(`- \`${ref}\` : \`${raw}\` → **${ev}**`);
+            }
+            let val = resolveCell(ref, sh);
+            let disp = val;
+            const st = styles[ref] || {};
+            if (disp !== '' && !isNaN(Number(disp)) && typeof disp !== 'boolean') {
+              if (st.fmt === 'euro') disp = `${Number(disp).toFixed(2)} €`;
+              else if (st.fmt === 'pct') disp = `${(Number(disp) * 100).toFixed(1)} %`;
+              else if (st.fmt === 'dec') disp = Number(disp).toFixed(2);
+            }
+            const cleanCell = String(disp ?? '').replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
+            if (cleanCell !== '') rowHasContent = true;
+            rowVals.push(cleanCell);
+          }
+          if (rowHasContent || r === 1) {
+            tableRows.push('| ' + rowVals.join(' | ') + ' |');
+          }
+        }
+
+        let block = `### ${sheetTitle}\n\n${tableRows.join('\n')}`;
+        if (formulas.length) {
+          block += `\n\n**Formules actives (${sheetTitle}) :**\n${formulas.join('\n')}`;
+        }
+        sections.push(block);
+      });
+
+      return sections.join('\n\n');
+    } finally {
+      activeWorkbook = prevWb;
+    }
+  }
+
   window.OsmiumSheet = {
     init, open, setImage, contextActions, undo, redo, setReadOnly,
+    toAiMarkdown,
     getAnchor: () => anchorCell,
     _calc: { shiftFormulaRefs, computeAutoFillSeries }
   };

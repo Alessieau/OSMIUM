@@ -91,6 +91,7 @@
               <p class="hub-sub">Glissez-déposez vos images, tapez <code>/</code>, dessinez &amp; maquettez dans Draw, ou chiffrez en AES-256.</p>
             </div>
             <div class="hub-actions-row">
+              <button class="pill-btn tactile" id="btnHubAiExport" title="Exporter ou copier le contenu structuré pour une IA (ChatGPT, Claude, Gemini)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v3"></path><path d="M12 18v3"></path><path d="M3 12h3"></path><path d="M18 12h3"></path><path d="m6.3 6.3 2.1 2.1"></path><path d="m15.6 15.6 2.1 2.1"></path><path d="m17.7 6.3-2.1 2.1"></path><path d="m8.4 15.6-2.1 2.1"></path><circle cx="12" cy="12" r="3"></circle></svg> Export IA</button>
               <button class="pill-btn tactile" id="btnHubNewFolder"><svg class="icon" viewBox="0 0 24 24"><path d="M12 10v6"></path><path d="M9 13h6"></path><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg> Nouveau dossier</button>
               <button class="pill-btn tactile" id="btnHubJoinCollab"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Rejoindre un doc</button>
               <button class="pill-btn tactile" id="btnHubOpen">
@@ -153,6 +154,7 @@
               <span class="hub-folder-crumb-title" id="hubFolderCrumbTitle"></span>
             </div>
             <div style="display:flex;gap:6px;align-items:center">
+              <button class="pill-btn tactile" id="btnHubFolderAi" title="Exporter tout ce dossier pour une IA">Export IA</button>
               <button class="pill-btn tactile" id="btnHubFolderRename">Renommer</button>
               <button class="pill-btn tactile" id="btnHubFolderColor">Couleur</button>
             </div>
@@ -217,10 +219,13 @@
           </div>
         </div>
 
-        <div class="ios-popover" id="exportPopover" style="left:auto;right:76px;top:50px;width:230px">
+        <div class="ios-popover" id="exportPopover" style="left:auto;right:76px;top:50px;width:248px">
           <div style="font-size:11px;color:var(--text-secondary);font-weight:600;margin-bottom:6px">Format d'exportation</div>
           <div style="display:flex;flex-direction:column;gap:3px">
-            <button class="ctx-item tactile" id="expDocx" style="color:var(--accent);font-weight:600">Word / LibreOffice (.docx)</button>
+            <button class="ctx-item tactile" id="expAiCopy" style="color:var(--accent);font-weight:600">Copier pour IA (Prompt)</button>
+            <button class="ctx-item tactile" id="expAiModal">Aperçu &amp; Export IA (.md)…</button>
+            <div class="ctx-sep"></div>
+            <button class="ctx-item tactile" id="expDocx" style="font-weight:600">Word / LibreOffice (.docx)</button>
             <button class="ctx-item tactile" id="expHtml">Page Web (.html)</button>
             <button class="ctx-item tactile" id="expMd">Markdown (.md)</button>
             <button class="ctx-item tactile" id="expTxt">Texte brut (.txt)</button>
@@ -403,6 +408,7 @@
             <button class="pill-btn tactile" id="btnSheetChart" title="Générer un graphique sur la sélection"><svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg> Graphique</button>
             <button class="pill-btn tactile" id="btnSheetCond" title="Mise en forme conditionnelle"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg> Cond.</button>
             <button class="pill-btn tactile" id="btnSheetFreeze" title="Figer la ligne 1"><svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg> Figer</button>
+            <button class="pill-btn tactile" id="btnSheetAi" title="Exporter les tableaux &amp; formules pour une IA">Export IA</button>
             <button class="pill-btn tactile" id="btnSheetPdf">PDF</button>
             <button class="pill-btn tactile" id="btnSheetCsv">CSV</button>
             <button class="pill-btn pill-accent tactile" id="btnSheetXlsx" title="Exporter au format Excel (.xlsx)">Excel .xlsx</button>
@@ -474,6 +480,7 @@
             <button class="pill-btn tactile" id="btnDupSlide">Dupliquer</button>
             <button class="pill-btn tactile" id="btnDelSlide">Suppr.</button>
             <button class="pill-btn tactile" id="btnAddSlide">+ Diapo</button>
+            <button class="pill-btn tactile" id="btnSlideAi" title="Exporter les diapositives pour une IA">Export IA</button>
             <button class="pill-btn tactile" id="btnSlidePptx" title="Exporter en PowerPoint (.pptx)">.pptx</button>
             <button class="pill-btn pill-accent tactile" id="btnPresent"><svg class="icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"></polygon></svg> Présenter</button>
           </div>
@@ -526,7 +533,9 @@
             <button class="pill-btn tactile" id="btnDrawToWrite" title="Insérer le schéma dans Osmium Write">→ Write</button>
             <div style="position:relative">
               <button class="pill-btn pill-accent tactile" id="btnDrawExport">Exporter ▾</button>
-              <div class="ios-popover" id="drawExportPopover" style="right:0;top:36px;width:215px">
+              <div class="ios-popover" id="drawExportPopover" style="right:0;top:36px;width:230px">
+                <button class="popover-row tactile" id="expDrawAi" style="color:var(--accent);font-weight:600">Contexte IA (.md / Copier)</button>
+                <div class="ctx-sep"></div>
                 <button class="popover-row tactile" id="expDrawPng">Image PNG haute résolution</button>
                 <button class="popover-row tactile" id="expDrawSvg">Vectoriel (.svg)</button>
                 <button class="popover-row tactile" id="expDrawJson">Projet Draw (.osmiumdraw)</button>
@@ -759,6 +768,45 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
         <button class="pill-btn tactile" id="btnMoveCreateFolder">+ Nouveau dossier</button>
         <button class="pill-btn tactile" id="btnMoveFolderClose">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Structured Context Export Modal -->
+  <div class="modal-backdrop" id="aiExportModal">
+    <div class="modal-card ai-export-card">
+      <div class="ai-export-head">
+        <div>
+          <div class="ai-export-title">Export &amp; Contexte IA</div>
+          <div class="ai-export-sub">Format structuré (Markdown + balises XML, définitions, tableaux, formules &amp; schémas sans bruit)</div>
+        </div>
+        <span class="ai-export-stats" id="aiExportStatsPill">0 mot · ~0 token</span>
+      </div>
+      <div class="ai-export-controls">
+        <label class="ai-export-field">
+          <span>Périmètre</span>
+          <select id="aiScopeSelect" class="tb-select">
+            <option value="current">Élément sélectionné</option>
+            <option value="folder">Dossier actif</option>
+            <option value="pinned">Favoris uniquement</option>
+            <option value="all">Tout l’espace Osmium</option>
+          </select>
+        </label>
+        <label class="ai-export-field">
+          <span>Format</span>
+          <select id="aiFormatSelect" class="tb-select">
+            <option value="xml-md">Hybride XML + Markdown (Recommandé LLM)</option>
+            <option value="pure-md">Markdown pur</option>
+          </select>
+        </label>
+      </div>
+      <textarea readonly id="aiExportPreview" class="ai-export-preview" spellcheck="false"></textarea>
+      <div class="ai-export-foot">
+        <button class="pill-btn tactile" id="btnAiExportClose">Fermer</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="pill-btn tactile" id="btnAiExportDownload">Enregistrer (.md)</button>
+          <button class="pill-btn pill-accent tactile" id="btnAiExportCopy">Copier pour l’IA</button>
+        </div>
       </div>
     </div>
   </div>
