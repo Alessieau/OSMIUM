@@ -12,6 +12,13 @@
     'rgba(191, 90, 242, 0.16)'
   ];
 
+  const FONT_PRESETS = {
+    sans: 'SF Pro Display, Segoe UI Variable, system-ui, sans-serif',
+    serif: 'Georgia, Cambria, Times New Roman, serif',
+    mono: 'SF Mono, Cascadia Code, Consolas, monospace',
+    hand: 'Segoe Print, Bradley Hand, Comic Sans MS, cursive'
+  };
+
   let host = null;
   let doc = null;
   let readOnly = false;
@@ -22,10 +29,14 @@
   const styleState = {
     stroke: '#1d1d1f',
     fill: 'transparent',
+    textColor: '',
     strokeWidth: 2,
+    opacity: 1,
     dashed: false,
     rounded: true,
+    fontFamily: 'sans',
     fontSize: 15,
+    textAlign: 'left',
     bold: false,
     italic: false
   };
@@ -37,7 +48,9 @@
   let redoStack = [];
   let action = null; // { kind: 'pan'|'draw'|'move'|'resize'|'endpoint'|'marquee'|'erase', ... }
   let editingElId = null;
+  let editingTableCell = null; // { r, c } when editing a table cell
   let inlineOpenedAt = 0;
+  let lastClickInfo = { id: null, time: 0, x: 0, y: 0 };
 
   const viewEl = () => document.getElementById('view-draw');
   const stageEl = () => document.getElementById('drawStage');
@@ -300,17 +313,31 @@
     }
   }
 
+  function isDarkBoardBg(bg = doc?.boardBg) {
+    return bg === 'dark' || bg === 'blueprint';
+  }
+
+  function resolveFontCss(el) {
+    const key = el?.fontFamily || 'sans';
+    return FONT_PRESETS[key] || key || FONT_PRESETS.sans;
+  }
+
   function resolveInkColor(el, isSticky = false) {
+    if (el?.textColor) return el.textColor;
     if (isSticky) return '#1d1d1f';
-    const s = el.stroke || '#1d1d1f';
-    if (doc?.boardBg !== 'dark' && (s.toLowerCase() === '#ffffff' || s.toLowerCase() === '#f5f5f7')) return '#1d1d1f';
+    const s = el?.stroke || (isDarkBoardBg() ? '#f5f5f7' : '#1d1d1f');
+    if (!isDarkBoardBg() && (s.toLowerCase() === '#ffffff' || s.toLowerCase() === '#f5f5f7')) return '#1d1d1f';
+    if (isDarkBoardBg() && (s.toLowerCase() === '#1d1d1f' || s.toLowerCase() === '#000000')) return '#f5f5f7';
     return s;
   }
 
   function createElementSvg(el, isExport = false) {
     const g = svgNode('g', { 'data-id': el.id });
+    if (typeof el.opacity === 'number' && el.opacity < 1) {
+      g.setAttribute('opacity', String(Math.max(0.05, Math.min(1, el.opacity))));
+    }
     const sw = el.strokeWidth || 2;
-    const stroke = el.stroke || '#1d1d1f';
+    const stroke = el.stroke || (isDarkBoardBg() ? '#f5f5f7' : '#1d1d1f');
     const fill = el.fill && el.fill !== 'transparent' ? el.fill : 'none';
     const dash = el.dashed ? `${sw * 2.5} ${sw * 2}` : null;
 
@@ -351,14 +378,14 @@
           fill: stroke
         }));
       }
-      if (el.text) appendWrappedTextSvg(g, el.text, (x1 + x2) / 2, (y1 + y2) / 2 - 10, 180, el.fontSize || 13, stroke, 'middle', el);
+      if (el.text) appendWrappedTextSvg(g, el.text, (x1 + x2) / 2, (y1 + y2) / 2 - 10, 180, el.fontSize || 13, resolveInkColor(el), 'middle', el);
       return g;
     }
 
     const bb = getElBBox(el);
     if (el.type === 'rect' || el.type === 'sticky') {
       const isSticky = el.type === 'sticky';
-      const rx = isSticky ? 12 : (el.rounded ? Math.min(12, bb.w / 4, bb.h / 4) : 0);
+      const rx = isSticky ? 12 : (el.rounded !== false ? Math.min(12, bb.w / 4, bb.h / 4) : 0);
       const rectFill = isSticky ? (el.fill && el.fill !== 'transparent' ? el.fill : '#fef08a') : fill;
       const rectStroke = isSticky ? 'rgba(0,0,0,0.12)' : stroke;
       const r = svgNode('rect', {
@@ -369,7 +396,8 @@
       });
       g.appendChild(r);
       if (el.text) {
-        appendCenteredBoxText(g, el.text, bb, el.fontSize || 14, resolveInkColor(el, isSticky), isSticky ? 'start' : 'middle', el);
+        const anchor = el.textAlign === 'start' || el.textAlign === 'left' ? 'start' : el.textAlign === 'end' || el.textAlign === 'right' ? 'end' : (isSticky ? 'start' : 'middle');
+        appendCenteredBoxText(g, el.text, bb, el.fontSize || 14, resolveInkColor(el, isSticky), anchor, el);
       }
       return g;
     }
@@ -380,7 +408,10 @@
         fill, stroke, 'stroke-width': sw, 'stroke-dasharray': dash
       });
       g.appendChild(e);
-      if (el.text) appendCenteredBoxText(g, el.text, bb, el.fontSize || 14, resolveInkColor(el), 'middle', el);
+      if (el.text) {
+        const anchor = el.textAlign === 'left' ? 'start' : el.textAlign === 'right' ? 'end' : 'middle';
+        appendCenteredBoxText(g, el.text, bb, el.fontSize || 14, resolveInkColor(el), anchor, el);
+      }
       return g;
     }
 
@@ -391,13 +422,56 @@
         fill, stroke, 'stroke-width': sw, 'stroke-linejoin': 'round', 'stroke-dasharray': dash
       });
       g.appendChild(d);
-      if (el.text) appendCenteredBoxText(g, el.text, bb, el.fontSize || 13.5, resolveInkColor(el), 'middle', el);
+      if (el.text) {
+        const anchor = el.textAlign === 'left' ? 'start' : el.textAlign === 'right' ? 'end' : 'middle';
+        appendCenteredBoxText(g, el.text, bb, el.fontSize || 13.5, resolveInkColor(el), anchor, el);
+      }
+      return g;
+    }
+
+    if (el.type === 'table') {
+      const rows = Math.max(1, el.rows || 3);
+      const cols = Math.max(1, el.cols || 3);
+      const cells = Array.isArray(el.cells) ? el.cells : [];
+      const cw = bb.w / cols;
+      const rh = bb.h / rows;
+      const dark = isDarkBoardBg();
+      const borderClr = el.stroke || (dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)');
+      const headBg = el.fill && el.fill !== 'transparent' ? el.fill : (dark ? 'rgba(76,139,255,0.18)' : 'rgba(47,107,255,0.09)');
+      const bodyBg = dark ? 'rgba(28,28,32,0.85)' : 'rgba(255,255,255,0.92)';
+      const rx = el.rounded !== false ? 8 : 0;
+      const fs = el.fontSize || 13;
+
+      g.appendChild(svgNode('rect', { x: bb.x, y: bb.y, width: bb.w, height: bb.h, rx, ry: rx, fill: bodyBg, stroke: borderClr, 'stroke-width': sw }));
+      if (rows >= 1) {
+        g.appendChild(svgNode('rect', { x: bb.x, y: bb.y, width: bb.w, height: rh, rx, ry: rx, fill: headBg }));
+        if (rows > 1 && rx > 0) g.appendChild(svgNode('rect', { x: bb.x, y: bb.y + rh / 2, width: bb.w, height: rh / 2, fill: headBg }));
+      }
+      for (let r = 1; r < rows; r++) {
+        g.appendChild(svgNode('line', { x1: bb.x, y1: bb.y + r * rh, x2: bb.x + bb.w, y2: bb.y + r * rh, stroke: borderClr, 'stroke-width': 1 }));
+      }
+      for (let c = 1; c < cols; c++) {
+        g.appendChild(svgNode('line', { x1: bb.x + c * cw, y1: bb.y, x2: bb.x + c * cw, y2: bb.y + bb.h, stroke: borderClr, 'stroke-width': 1 }));
+      }
+      const ink = resolveInkColor(el);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (editingElId === el.id && editingTableCell && editingTableCell.r === r && editingTableCell.c === c) continue;
+          const val = (cells[r] && cells[r][c]) ? String(cells[r][c]) : '';
+          if (!val) continue;
+          const cellBox = { x: bb.x + c * cw, y: bb.y + r * rh, w: cw, h: rh };
+          const cellEl = { ...el, bold: r === 0 ? true : el.bold };
+          appendCenteredBoxText(g, val, cellBox, fs, ink, 'middle', cellEl);
+        }
+      }
       return g;
     }
 
     if (el.type === 'text') {
       const fs = el.fontSize || 15;
-      appendWrappedTextSvg(g, el.text || '', bb.x, bb.y + fs, Math.max(bb.w, 60), fs, resolveInkColor(el), 'start', el);
+      const anchor = el.textAlign === 'center' ? 'middle' : el.textAlign === 'right' ? 'end' : 'start';
+      const tx = anchor === 'middle' ? bb.x + bb.w / 2 : anchor === 'end' ? bb.x + bb.w : bb.x;
+      appendWrappedTextSvg(g, el.text || '', tx, bb.y + fs, Math.max(bb.w, 60), fs, resolveInkColor(el), anchor, el);
       return g;
     }
 
@@ -443,7 +517,7 @@
     const lines = wrapLines(text, maxW, fontSize);
     const t = svgNode('text', {
       x, y, fill: color, 'font-size': fontSize,
-      'font-family': 'SF Pro Display, Segoe UI Variable, system-ui, sans-serif',
+      'font-family': resolveFontCss(el),
       'font-weight': el?.bold ? '700' : '500',
       'font-style': el?.italic ? 'italic' : 'normal',
       'text-anchor': anchor
@@ -462,10 +536,10 @@
     const startY = anchor === 'start'
       ? bb.y + 14 + fontSize
       : bb.y + Math.max(fontSize + 8, (bb.h - totalH) / 2 + fontSize * 0.85);
-    const tx = anchor === 'middle' ? bb.x + bb.w / 2 : bb.x + 12;
+    const tx = anchor === 'middle' ? bb.x + bb.w / 2 : anchor === 'end' ? bb.x + bb.w - 12 : bb.x + 12;
     const t = svgNode('text', {
       x: tx, y: startY, fill: color, 'font-size': fontSize,
-      'font-family': 'SF Pro Display, Segoe UI Variable, system-ui, sans-serif',
+      'font-family': resolveFontCss(el),
       'font-weight': el?.bold ? '700' : '500',
       'font-style': el?.italic ? 'italic' : 'normal',
       'text-anchor': anchor
@@ -483,18 +557,55 @@
     if (w) w.setAttribute('transform', `translate(${vp.x} ${vp.y}) scale(${vp.zoom})`);
     const zr = document.getElementById('btnDrawZoomReset');
     if (zr) zr.textContent = `${Math.round(vp.zoom * 100)}%`;
+    positionFloatingBubble();
   }
 
   function applyStageBg() {
     const st = stageEl();
     if (!st || !doc) return;
     const bg = doc.boardBg || 'dots';
-    st.classList.remove('bg-dots', 'bg-grid', 'bg-white', 'bg-dark');
+    st.classList.remove('bg-dots', 'bg-grid', 'bg-white', 'bg-dark', 'bg-transparent', 'bg-blueprint', 'bg-blueprint-light');
     st.classList.add(`bg-${bg}`);
     const sel = document.getElementById('drawBgSelect');
     if (sel) sel.value = bg;
-    if (bg === 'dark' && styleState.stroke === '#1d1d1f') setStrokeColor('#f5f5f7', false);
-    else if (bg !== 'dark' && styleState.stroke === '#f5f5f7') setStrokeColor('#1d1d1f', false);
+    const dark = isDarkBoardBg(bg);
+    if (dark && styleState.stroke === '#1d1d1f') setStrokeColor('#f5f5f7', false);
+    else if (!dark && styleState.stroke === '#f5f5f7') setStrokeColor('#1d1d1f', false);
+  }
+
+  function positionFloatingBubble() {
+    const bubble = document.getElementById('drawFloatingBubble');
+    const st = stageEl();
+    if (!bubble || !st || !doc) return;
+    const selEls = getSelectedElements();
+    if (!selEls.length || editingElId) {
+      bubble.classList.remove('show');
+      return;
+    }
+    const box = getCombinedBBox(selEls);
+    const sx = vp.x + (box.x + box.w / 2) * vp.zoom;
+    const syTop = vp.y + box.y * vp.zoom;
+    const syBot = vp.y + (box.y + box.h) * vp.zoom;
+    const stW = st.clientWidth || 900;
+    const stH = st.clientHeight || 600;
+    const bw = bubble.offsetWidth || 360;
+    const bh = bubble.offsetHeight || 42;
+
+    const left = Math.max(14, Math.min(stW - bw - 14, sx - bw / 2));
+    let top = syTop - bh - 14;
+    if (top < 12) top = Math.min(stH - bh - 64, syBot + 14);
+    bubble.style.left = `${Math.round(left)}px`;
+    bubble.style.top = `${Math.round(top)}px`;
+    bubble.classList.add('show');
+
+    const ref = selEls[0];
+    const hasTextCap = ['text', 'sticky', 'rect', 'ellipse', 'diamond', 'arrow', 'line', 'table'].includes(ref.type);
+    const isImg = ref.type === 'image';
+    const isTable = ref.type === 'table';
+    bubble.querySelectorAll('[data-bubble-grp="text"]').forEach(n => { n.style.display = hasTextCap ? 'inline-flex' : 'none'; });
+    bubble.querySelectorAll('[data-bubble-grp="fill"]').forEach(n => { n.style.display = !isImg ? 'inline-flex' : 'none'; });
+    bubble.querySelectorAll('[data-bubble-grp="shape"]').forEach(n => { n.style.display = !isImg ? 'inline-flex' : 'none'; });
+    bubble.querySelectorAll('[data-bubble-grp="table"]').forEach(n => { n.style.display = isTable ? 'inline-flex' : 'none'; });
   }
 
   function render() {
@@ -505,12 +616,17 @@
 
     elL.innerHTML = '';
     (doc.elements || []).forEach(el => {
-      if (el.id === editingElId) return;
+      if (el.id === editingElId && !editingTableCell) return;
       elL.appendChild(createElementSvg(el, false));
     });
 
     selL.innerHTML = '';
     const selEls = getSelectedElements();
+    const insp = document.getElementById('drawInspector');
+    if (insp) {
+      const showBrushOnly = (tool === 'pen' || tool === 'marker' || tool === 'eraser') && selEls.length === 0;
+      insp.classList.toggle('show-brush', showBrushOnly);
+    }
     const sa = document.getElementById('drawSelActions');
     if (sa) sa.style.display = selEls.length ? 'flex' : 'none';
     syncTextInspectorUi();
@@ -555,6 +671,7 @@
         }));
       });
     }
+    positionFloatingBubble();
   }
 
   function renderPreview(el) {
@@ -637,6 +754,11 @@
     document.querySelectorAll('#drawToolDock [data-draw-tool]').forEach(b => {
       b.classList.toggle('active', b.dataset.drawTool === tool);
     });
+    const insp = document.getElementById('drawInspector');
+    if (insp) {
+      const showBrushOnly = (tool === 'pen' || tool === 'marker' || tool === 'eraser') && selectedIds.size === 0;
+      insp.classList.toggle('show-brush', showBrushOnly);
+    }
     requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
   }
 
@@ -719,13 +841,36 @@
     const fs = ref?.fontSize || styleState.fontSize || 15;
     const isBold = ref ? !!ref.bold : !!styleState.bold;
     const isItalic = ref ? !!ref.italic : !!styleState.italic;
+    const ff = ref?.fontFamily || styleState.fontFamily || 'sans';
+    const tc = ref?.textColor || resolveInkColor(ref || {}, ref?.type === 'sticky');
+    const op = typeof ref?.opacity === 'number' ? ref.opacity : styleState.opacity;
+
     const lbl = document.getElementById('drawFontSizeVal');
     if (lbl) lbl.textContent = `${fs}px`;
+    const bLbl = document.getElementById('dbFontSizeVal');
+    if (bLbl) bLbl.textContent = `${fs}`;
     document.getElementById('btnDrawBold')?.classList.toggle('active', isBold);
     document.getElementById('btnDrawItalic')?.classList.toggle('active', isItalic);
+    document.getElementById('dbBold')?.classList.toggle('active', isBold);
+    document.getElementById('dbItalic')?.classList.toggle('active', isItalic);
+
+    const fSel = document.getElementById('drawFontSelect');
+    if (fSel) fSel.value = ff;
+    const bfSel = document.getElementById('dbFontSelect');
+    if (bfSel) bfSel.value = ff;
+    const tcInp = document.getElementById('drawTextColorCustom');
+    if (tcInp && /^#[0-9a-f]{6}$/i.test(tc)) tcInp.value = tc;
+    const btcInp = document.getElementById('dbTextColor');
+    if (btcInp && /^#[0-9a-f]{6}$/i.test(tc)) btcInp.value = tc;
+    const bStroke = document.getElementById('dbStrokeColor');
+    if (bStroke && /^#[0-9a-f]{6}$/i.test(ref?.stroke || styleState.stroke)) bStroke.value = ref?.stroke || styleState.stroke;
+    const bFill = document.getElementById('dbFillColor');
+    if (bFill && /^#[0-9a-f]{6}$/i.test(ref?.fill || '')) bFill.value = ref.fill;
+    const opInp = document.getElementById('dbOpacity');
+    if (opInp) opInp.value = String(Math.round((op ?? 1) * 100));
   }
 
-  function applyTextFormatting({ deltaSize = 0, toggleBold = false, toggleItalic = false }) {
+  function applyTextFormatting({ deltaSize = 0, toggleBold = false, toggleItalic = false, fontFamily = null, textColor = null, textAlign = null }) {
     if (readOnly) return;
     const editingEl = editingElId && doc ? doc.elements.find(x => x.id === editingElId) : null;
     const targets = editingEl ? [editingEl] : getSelectedElements();
@@ -737,6 +882,9 @@
     if (deltaSize) styleState.fontSize = nextFs;
     if (toggleBold) styleState.bold = nextBold;
     if (toggleItalic) styleState.italic = nextItalic;
+    if (fontFamily) styleState.fontFamily = fontFamily;
+    if (textColor !== null) styleState.textColor = textColor;
+    if (textAlign) styleState.textAlign = textAlign;
 
     if (targets.length) {
       targets.forEach(el => {
@@ -751,12 +899,18 @@
         }
         if (toggleBold) el.bold = nextBold;
         if (toggleItalic) el.italic = nextItalic;
+        if (fontFamily) el.fontFamily = fontFamily;
+        if (textColor !== null) el.textColor = textColor;
+        if (textAlign) el.textAlign = textAlign;
       });
       const ed = inlineEd();
       if (editingEl && ed) {
         ed.style.fontSize = `${(editingEl.fontSize || 15) * vp.zoom}px`;
         ed.style.fontWeight = editingEl.bold ? '700' : '500';
         ed.style.fontStyle = editingEl.italic ? 'italic' : 'normal';
+        ed.style.fontFamily = resolveFontCss(editingEl);
+        ed.style.color = resolveInkColor(editingEl, editingEl.type === 'sticky');
+        if (textAlign) ed.style.textAlign = textAlign;
       } else {
         pushUndo();
       }
@@ -766,30 +920,45 @@
     syncTextInspectorUi();
   }
 
-  function openInlineTextEditor(el, initialEmpty = false) {
+  function openInlineTextEditor(el, initialEmpty = false, tableCell = null) {
     if (readOnly) return;
     const ed = inlineEd();
     if (!ed) return;
     editingElId = el.id;
+    editingTableCell = tableCell;
     inlineOpenedAt = Date.now();
     const bb = getElBBox(el);
-    const w = Math.max(150, bb.w || 180);
-    const h = Math.max(42, bb.h || 42);
-    const fs = el.fontSize || (el.type === 'text' ? styleState.fontSize : 14);
-    const isDarkBoard = doc?.boardBg === 'dark';
-    ed.value = initialEmpty ? '' : (el.text || '');
+    let tx = bb.x, ty = bb.y, w = Math.max(150, bb.w || 180), h = Math.max(42, bb.h || 42);
+    let curVal = initialEmpty ? '' : (el.text || '');
+
+    if (el.type === 'table' && tableCell) {
+      const rows = Math.max(1, el.rows || 3);
+      const cols = Math.max(1, el.cols || 3);
+      const cw = bb.w / cols;
+      const rh = bb.h / rows;
+      tx = bb.x + tableCell.c * cw;
+      ty = bb.y + tableCell.r * rh;
+      w = Math.max(70, cw);
+      h = Math.max(30, rh);
+      curVal = initialEmpty ? '' : ((el.cells?.[tableCell.r]?.[tableCell.c]) || '');
+    }
+
+    const fs = el.fontSize || (el.type === 'text' ? styleState.fontSize : 13.5);
+    const isDarkBoard = isDarkBoardBg();
+    ed.value = curVal;
     ed.placeholder = el.type === 'text' ? 'Écrire un texte...' : 'Texte...';
     ed.style.display = 'block';
-    ed.style.left = `${vp.x + bb.x * vp.zoom}px`;
-    ed.style.top = `${vp.y + bb.y * vp.zoom}px`;
+    ed.style.left = `${vp.x + tx * vp.zoom}px`;
+    ed.style.top = `${vp.y + ty * vp.zoom}px`;
     ed.style.width = `${w * vp.zoom}px`;
     ed.style.minHeight = `${h * vp.zoom}px`;
     ed.style.fontSize = `${fs * vp.zoom}px`;
-    ed.style.fontWeight = el.bold ? '700' : '500';
+    ed.style.fontFamily = resolveFontCss(el);
+    ed.style.fontWeight = (el.bold || (el.type === 'table' && tableCell?.r === 0)) ? '700' : '500';
     ed.style.fontStyle = el.italic ? 'italic' : 'normal';
-    ed.style.background = isDarkBoard ? 'rgba(20, 21, 28, 0.94)' : 'rgba(255, 255, 255, 0.94)';
-    ed.style.color = el.type === 'sticky' ? '#1d1d1f' : (isDarkBoard ? '#f5f5f7' : (el.stroke && el.stroke !== '#ffffff' ? el.stroke : '#1d1d1f'));
-    ed.style.textAlign = (el.type === 'rect' || el.type === 'ellipse' || el.type === 'diamond') ? 'center' : 'left';
+    ed.style.background = isDarkBoard ? 'rgba(18, 22, 34, 0.96)' : 'rgba(255, 255, 255, 0.98)';
+    ed.style.color = resolveInkColor(el, el.type === 'sticky');
+    ed.style.textAlign = el.textAlign || ((el.type === 'rect' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'table') ? 'center' : 'left');
     render();
     ed.focus();
     ed.select();
@@ -808,10 +977,16 @@
     }
     const el = doc.elements.find(x => x.id === editingElId);
     const val = ed.value;
+    const tCell = editingTableCell;
     editingElId = null;
+    editingTableCell = null;
     ed.style.display = 'none';
     if (el) {
-      if (el.type === 'text' && !val.trim()) {
+      if (el.type === 'table' && tCell) {
+        if (!Array.isArray(el.cells)) el.cells = Array.from({ length: el.rows || 3 }, () => Array(el.cols || 3).fill(''));
+        if (!Array.isArray(el.cells[tCell.r])) el.cells[tCell.r] = Array(el.cols || 3).fill('');
+        el.cells[tCell.r][tCell.c] = val;
+      } else if (el.type === 'text' && !val.trim()) {
         doc.elements = doc.elements.filter(x => x.id !== el.id);
         selectedIds.delete(el.id);
       } else {
@@ -965,14 +1140,22 @@
     const pad = 36;
     const vx = Math.floor(box.x - pad), vy = Math.floor(box.y - pad);
     const vw = Math.ceil(box.w + pad * 2), vh = Math.ceil(box.h + pad * 2);
-    const bgHex = doc?.boardBg === 'dark' ? '#141418' : '#ffffff';
+    const bgHex = doc?.boardBg === 'transparent'
+      ? null
+      : doc?.boardBg === 'dark'
+        ? '#141418'
+        : doc?.boardBg === 'blueprint'
+          ? '#0b3d91'
+          : doc?.boardBg === 'blueprint-light'
+            ? '#f0f6ff'
+            : '#ffffff';
     const rootSvg = svgNode('svg', {
       xmlns: SVG_NS,
       viewBox: `${vx} ${vy} ${vw} ${vh}`,
       width: vw,
       height: vh
     });
-    rootSvg.appendChild(svgNode('rect', { x: vx, y: vy, width: vw, height: vh, fill: bgHex }));
+    if (bgHex) rootSvg.appendChild(svgNode('rect', { x: vx, y: vy, width: vw, height: vh, fill: bgHex }));
     els.forEach(el => rootSvg.appendChild(createElementSvg(el, true)));
     return `<?xml version="1.0" encoding="UTF-8"?>\n` + new XMLSerializer().serializeToString(rootSvg);
   }
@@ -1045,9 +1228,50 @@
     document.getElementById('btnDrawBack')?.addEventListener('click', () => reorderSelected(false));
 
     document.getElementById('drawStrokeCustom')?.addEventListener('input', (e) => setStrokeColor(e.target.value, true));
+    document.getElementById('drawFillCustom')?.addEventListener('input', (e) => setFillColor(e.target.value, true));
+    document.getElementById('btnDrawFillNone')?.addEventListener('click', () => setFillColor('transparent', true));
+    document.getElementById('drawTextColorCustom')?.addEventListener('input', (e) => applyTextFormatting({ textColor: e.target.value }));
+    document.getElementById('drawFontSelect')?.addEventListener('change', (e) => applyTextFormatting({ fontFamily: e.target.value }));
+
     document.getElementById('drawInspector')?.addEventListener('mousedown', (e) => {
-      if (e.target.tagName !== 'INPUT') e.preventDefault();
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') e.preventDefault();
     });
+
+    // Apple Freeform-style Floating Selection Bubble wiring
+    const bubble = document.getElementById('drawFloatingBubble');
+    bubble?.addEventListener('mousedown', (e) => {
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') e.preventDefault();
+      e.stopPropagation();
+    });
+    document.getElementById('dbStrokeColor')?.addEventListener('input', (e) => setStrokeColor(e.target.value, true));
+    document.getElementById('dbFillColor')?.addEventListener('input', (e) => setFillColor(e.target.value, true));
+    document.getElementById('dbFillNone')?.addEventListener('click', () => setFillColor('transparent', true));
+    document.getElementById('dbTextColor')?.addEventListener('input', (e) => applyTextFormatting({ textColor: e.target.value }));
+    document.getElementById('dbFontSelect')?.addEventListener('change', (e) => applyTextFormatting({ fontFamily: e.target.value }));
+    document.getElementById('dbTextDec')?.addEventListener('click', () => applyTextFormatting({ deltaSize: -2 }));
+    document.getElementById('dbTextInc')?.addEventListener('click', () => applyTextFormatting({ deltaSize: 2 }));
+    document.getElementById('dbBold')?.addEventListener('click', () => applyTextFormatting({ toggleBold: true }));
+    document.getElementById('dbItalic')?.addEventListener('click', () => applyTextFormatting({ toggleItalic: true }));
+    document.getElementById('dbAlignLeft')?.addEventListener('click', () => applyTextFormatting({ textAlign: 'left' }));
+    document.getElementById('dbAlignCenter')?.addEventListener('click', () => applyTextFormatting({ textAlign: 'center' }));
+    document.getElementById('dbAlignRight')?.addEventListener('click', () => applyTextFormatting({ textAlign: 'right' }));
+    document.getElementById('dbOpacity')?.addEventListener('input', (e) => {
+      const val = Math.max(0.1, Math.min(1, (parseInt(e.target.value, 10) || 100) / 100));
+      styleState.opacity = val;
+      if (selectedIds.size && !readOnly) {
+        getSelectedElements().forEach(el => { el.opacity = val; });
+        render(); markDirty();
+      }
+    });
+    document.getElementById('dbOpacity')?.addEventListener('change', () => { pushUndo(); markDirty(); });
+    document.getElementById('dbTblAddRow')?.addEventListener('click', () => mutateSelectedTable('addRow'));
+    document.getElementById('dbTblDelRow')?.addEventListener('click', () => mutateSelectedTable('delRow'));
+    document.getElementById('dbTblAddCol')?.addEventListener('click', () => mutateSelectedTable('addCol'));
+    document.getElementById('dbTblDelCol')?.addEventListener('click', () => mutateSelectedTable('delCol'));
+    document.getElementById('dbFront')?.addEventListener('click', () => reorderSelected(true));
+    document.getElementById('dbBack')?.addEventListener('click', () => reorderSelected(false));
+    document.getElementById('dbDup')?.addEventListener('click', duplicateSelected);
+    document.getElementById('dbDel')?.addEventListener('click', deleteSelected);
     document.getElementById('btnDrawTextDec')?.addEventListener('click', () => applyTextFormatting({ deltaSize: -2 }));
     document.getElementById('btnDrawTextInc')?.addEventListener('click', () => applyTextFormatting({ deltaSize: 2 }));
     document.getElementById('btnDrawBold')?.addEventListener('click', () => applyTextFormatting({ toggleBold: true }));
@@ -1223,6 +1447,24 @@
       if (tool === 'select') {
         const hit = hitTestElement(pt.x, pt.y);
         if (hit) {
+          const now = Date.now();
+          const isDbl = lastClickInfo.id === hit.id && (now - lastClickInfo.time) < 380 && Math.hypot(e.clientX - lastClickInfo.x, e.clientY - lastClickInfo.y) < 8;
+          lastClickInfo = { id: hit.id, time: now, x: e.clientX, y: e.clientY };
+          if (isDbl && !readOnly) {
+            e.preventDefault();
+            e.stopPropagation();
+            selectedIds = new Set([hit.id]);
+            if (hit.type === 'table') {
+              const bb = getElBBox(hit);
+              const c = Math.max(0, Math.min((hit.cols || 3) - 1, Math.floor((pt.x - bb.x) / (bb.w / (hit.cols || 3)))));
+              const r = Math.max(0, Math.min((hit.rows || 3) - 1, Math.floor((pt.y - bb.y) / (bb.h / (hit.rows || 3)))));
+              openInlineTextEditor(hit, false, { r, c });
+            } else if (['text', 'sticky', 'rect', 'ellipse', 'diamond', 'line', 'arrow'].includes(hit.type)) {
+              openInlineTextEditor(hit, false);
+            }
+            lastClickInfo.id = null;
+            return;
+          }
           if (e.shiftKey) {
             if (selectedIds.has(hit.id)) selectedIds.delete(hit.id);
             else selectedIds.add(hit.id);
@@ -1243,12 +1485,34 @@
         return;
       }
 
+      if (tool === 'table') {
+        e.preventDefault();
+        e.stopPropagation();
+        const tbl = {
+          id: nextId(), type: 'table', x: maybeSnap(pt.x), y: maybeSnap(pt.y), w: 390, h: 138,
+          rows: 3, cols: 3,
+          cells: [['Colonne 1', 'Colonne 2', 'Colonne 3'], ['', '', ''], ['', '', '']],
+          stroke: isDarkBoardBg() ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)',
+          fill: isDarkBoardBg() ? 'rgba(76,139,255,0.2)' : 'rgba(47,107,255,0.1)',
+          strokeWidth: 1.5, rounded: true, fontFamily: 'sans', fontSize: 13
+        };
+        doc.elements.push(tbl);
+        selectedIds = new Set([tbl.id]);
+        setTool('select');
+        pushUndo();
+        render();
+        markDirty();
+        host?.playSound?.('script');
+        return;
+      }
+
       if (tool === 'text') {
         e.preventDefault();
         e.stopPropagation();
         const el = {
           id: nextId(), type: 'text', x: maybeSnap(pt.x), y: maybeSnap(pt.y), w: 180, h: 42,
           stroke: styleState.stroke, fill: 'transparent', strokeWidth: styleState.strokeWidth,
+          fontFamily: styleState.fontFamily || 'sans',
           fontSize: styleState.fontSize || 15,
           bold: styleState.bold,
           italic: styleState.italic,
@@ -1552,6 +1816,10 @@
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
         zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
+      } else if (e.altKey || e.shiftKey) {
+        const horiz = e.deltaX !== 0 ? e.deltaX : e.deltaY;
+        vp.x -= horiz;
+        applyWorldTransform();
       } else {
         vp.x -= e.deltaX;
         vp.y -= e.deltaY;
@@ -1560,11 +1828,139 @@
     }, { passive: false });
   }
 
+  function buildDrawAiPrompt(userBrief = '') {
+    const brief = (userBrief || 'Un schéma clair, moderne et bien structuré').trim();
+    const bgNote = doc?.boardBg === 'blueprint'
+      ? 'Fond actuel : blueprint bleu foncé (#0b3d91). Utilise des traits clairs (#ffffff, #93c5fd, #67e8f9) et du texte blanc.'
+      : doc?.boardBg === 'dark'
+        ? 'Fond actuel : sombre (#141418). Utilise des traits lumineux (#f5f5f7, #60a5fa, #34d399, #fbbf24) et du texte clair.'
+        : 'Fond actuel : clair. Utilise des traits sobres (#1d1d1f, #2f6bff, #0d9488, #d97706) et des fonds pastel translucides (rgba(..., 0.14)).';
+    return [
+      'Tu es un designer UI/UX et architecte de schémas expert. Génère un schéma vectoriel pour **Osmium Draw**.',
+      `Demande de l'utilisateur : ${brief}`,
+      bgNote,
+      '',
+      'Réponds **UNIQUEMENT** avec un bloc JSON valide (sans texte inutile autour) respectant ce schéma exact :',
+      '```json',
+      '{',
+      '  "title": "Titre court du schéma",',
+      '  "boardBg": "dots",',
+      '  "elements": [',
+      '    { "type": "rect", "x": 80, "y": 80, "w": 200, "h": 90, "stroke": "#2f6bff", "fill": "rgba(47,107,255,0.12)", "strokeWidth": 2, "rounded": true, "text": "Switch L3", "textColor": "#1d1d1f", "fontFamily": "sans", "fontSize": 15, "bold": true },',
+      '    { "type": "ellipse", "x": 380, "y": 80, "w": 160, "h": 90, "stroke": "#0d9488", "fill": "rgba(13,148,136,0.12)", "strokeWidth": 2, "text": "Routeur WAN" },',
+      '    { "type": "diamond", "x": 380, "y": 240, "w": 160, "h": 110, "stroke": "#d97706", "fill": "rgba(217,119,6,0.12)", "text": "Firewall ?" },',
+      '    { "type": "arrow", "x": 280, "y": 125, "w": 100, "h": 0, "stroke": "#2f6bff", "strokeWidth": 2, "text": "Trunk" },',
+      '    { "type": "sticky", "x": 80, "y": 240, "w": 200, "h": 100, "fill": "#fef08a", "text": "Note importante" },',
+      '    { "type": "text", "x": 80, "y": 30, "w": 420, "h": 36, "text": "Titre du schéma", "fontSize": 22, "bold": true, "fontFamily": "sans", "textColor": "#1d1d1f" }',
+      '  ]',
+      '}',
+      '```',
+      'Types autorisés : "rect", "ellipse", "diamond", "sticky", "text", "line", "arrow".',
+      'Polices autorisées ("fontFamily") : "sans", "serif", "mono", "hand".',
+      'boardBg autorisés : "dots", "grid", "white", "transparent", "dark", "blueprint", "blueprint-light".',
+      'Pour "arrow" et "line", "w" et "h" sont le delta (x2 = x + w, y2 = y + h).',
+      'Aligne proprement les blocs sur une grille espacée de 40 à 100 px sans aucun chevauchement de texte.'
+    ].join('\n');
+  }
+
+  function parseAiDrawPayload(rawInput) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return { ok: false, error: 'Collez d’abord la réponse JSON de l’IA.' };
+    let candidate = raw;
+    const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) candidate = fence[1].trim();
+    else {
+      const firstBrace = raw.indexOf('{');
+      const lastBrace = raw.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) candidate = raw.slice(firstBrace, lastBrace + 1);
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      return { ok: false, error: 'JSON invalide. Vérifiez que vous avez copié tout le bloc JSON renvoyé par l’IA.' };
+    }
+    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.elements) ? parsed.elements : null);
+    if (!list || !list.length) {
+      return { ok: false, error: 'Aucun élément trouvé (tableau "elements" vide ou absent).' };
+    }
+    const allowedTypes = new Set(['rect', 'ellipse', 'diamond', 'sticky', 'text', 'line', 'arrow', 'pen', 'marker']);
+    const allowedBgs = new Set(['dots', 'grid', 'white', 'transparent', 'dark', 'blueprint', 'blueprint-light']);
+    const cleaned = list
+      .filter(el => el && allowedTypes.has(el.type))
+      .map(el => {
+        const out = {
+          id: nextId(),
+          type: el.type,
+          x: Number.isFinite(Number(el.x)) ? Number(el.x) : 100,
+          y: Number.isFinite(Number(el.y)) ? Number(el.y) : 100,
+          w: Number.isFinite(Number(el.w)) ? Number(el.w) : (el.type === 'arrow' || el.type === 'line' ? 120 : 160),
+          h: Number.isFinite(Number(el.h)) ? Number(el.h) : (el.type === 'arrow' || el.type === 'line' ? 0 : 72),
+          stroke: typeof el.stroke === 'string' ? el.stroke : '#2f6bff',
+          fill: typeof el.fill === 'string' ? el.fill : (el.type === 'sticky' ? '#fef08a' : 'transparent'),
+          strokeWidth: Math.max(1, Math.min(12, Number(el.strokeWidth) || 2)),
+          rounded: el.rounded !== false,
+          dashed: !!el.dashed,
+          opacity: typeof el.opacity === 'number' ? Math.max(0.1, Math.min(1, el.opacity)) : 1
+        };
+        if (el.text !== undefined) out.text = String(el.text);
+        if (typeof el.textColor === 'string') out.textColor = el.textColor;
+        if (typeof el.fontFamily === 'string' && FONT_PRESETS[el.fontFamily]) out.fontFamily = el.fontFamily;
+        if (Number.isFinite(Number(el.fontSize))) out.fontSize = Math.max(10, Math.min(72, Number(el.fontSize)));
+        if (el.bold) out.bold = true;
+        if (el.italic) out.italic = true;
+        if (typeof el.textAlign === 'string') out.textAlign = el.textAlign;
+        if ((el.type === 'pen' || el.type === 'marker') && Array.isArray(el.points)) {
+          out.points = el.points.filter(p => Array.isArray(p) && p.length >= 2).map(([px, py]) => [Number(px) || 0, Number(py) || 0]);
+        }
+        return out;
+      });
+    if (!cleaned.length) {
+      return { ok: false, error: 'Aucun élément valide reconnu dans le JSON.' };
+    }
+    return {
+      ok: true,
+      title: typeof parsed?.title === 'string' ? parsed.title.trim() : '',
+      boardBg: typeof parsed?.boardBg === 'string' && allowedBgs.has(parsed.boardBg) ? parsed.boardBg : '',
+      elements: cleaned
+    };
+  }
+
+  function applyAiDrawPayload(payload, mode = 'append') {
+    if (!doc || readOnly || !payload?.ok) return false;
+    pushUndo();
+    if (mode === 'replace') {
+      doc.elements = payload.elements;
+      if (payload.title) {
+        doc.title = payload.title;
+        const ti = document.getElementById('drawTitle');
+        if (ti) ti.value = payload.title;
+        host?.syncTitle?.(doc.id, doc.title);
+      }
+      if (payload.boardBg) {
+        doc.boardBg = payload.boardBg;
+        applyStageBg();
+      }
+    } else {
+      doc.elements.push(...payload.elements);
+    }
+    selectedIds = new Set(payload.elements.map(e => e.id));
+    render();
+    zoomToFit();
+    markDirty();
+    host?.playSound?.('save');
+    host?.showToast?.(`${payload.elements.length} élément${payload.elements.length > 1 ? 's' : ''} généré${payload.elements.length > 1 ? 's' : ''} par IA`);
+    return true;
+  }
+
   window.OsmiumDraw = {
     init(bridge) {
       host = bridge;
       bindEvents();
     },
+    buildDrawAiPrompt,
+    parseAiDrawPayload,
+    applyAiDrawPayload,
     open(drawDoc) {
       doc = drawDoc;
       if (!Array.isArray(doc.elements)) doc.elements = [];
@@ -1610,8 +2006,13 @@
     },
     handleKeydown(e) {
       if (!viewEl()?.classList.contains('active')) return false;
-      if (e.target === inlineEd() || e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return false;
       const k = e.key.toLowerCase();
+      const isTypingText = e.target === inlineEd() || e.target?.id === 'drawTitle' || e.target?.id === 'drawAiBriefInput' || e.target?.id === 'drawAiJsonInput';
+      if ((e.ctrlKey || e.metaKey) && !isTypingText) {
+        if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return true; }
+        if (k === 'y') { e.preventDefault(); redo(); return true; }
+      }
+      if (isTypingText || e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return false;
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         spaceHeld = true;
@@ -1669,6 +2070,6 @@
         { label: 'Importer une image', kbd: 'I', run: () => host?.triggerImagePicker?.('draw') }
       ];
     },
-    _geo: { detectQuickShape, chaikinSmooth, hitTestElement, openInlineTextEditor, commitInlineTextEditor, applyTextFormatting }
+    _geo: { detectQuickShape, chaikinSmooth, hitTestElement, openInlineTextEditor, commitInlineTextEditor, applyTextFormatting, resolveFontCss, isDarkBoardBg, parseAiDrawPayload, buildDrawAiPrompt }
   };
 })();

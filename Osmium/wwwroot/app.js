@@ -6365,6 +6365,82 @@
     closeOverlay(aiExportModal);
   });
 
+  // --- Draw AI Generator Modal (Prompt -> Paste JSON -> Auto-Create) ---
+  const drawAiModal = document.getElementById('drawAiModal');
+  const drawAiBriefInput = document.getElementById('drawAiBriefInput');
+  const drawAiPromptPreview = document.getElementById('drawAiPromptPreview');
+  const drawAiJsonInput = document.getElementById('drawAiJsonInput');
+  const drawAiStatusPill = document.getElementById('drawAiStatusPill');
+  const drawAiPanePrompt = document.getElementById('drawAiPanePrompt');
+  const drawAiPaneImport = document.getElementById('drawAiPaneImport');
+
+  function setDrawAiTab(tab) {
+    const isPrompt = tab !== 'import';
+    if (drawAiPanePrompt) drawAiPanePrompt.style.display = isPrompt ? 'flex' : 'none';
+    if (drawAiPaneImport) drawAiPaneImport.style.display = isPrompt ? 'none' : 'flex';
+    document.querySelectorAll('#drawAiTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.aiTab === (isPrompt ? 'prompt' : 'import')));
+    requestAnimationFrame(() => window.OsmiumLiquid?.syncAllPills?.());
+    if (isPrompt) refreshDrawAiPrompt();
+    else refreshDrawAiJsonStatus();
+  }
+
+  function refreshDrawAiPrompt() {
+    if (!drawAiPromptPreview) return;
+    drawAiPromptPreview.value = window.OsmiumDraw?.buildDrawAiPrompt?.(drawAiBriefInput?.value || '') || '';
+  }
+
+  function refreshDrawAiJsonStatus() {
+    if (!drawAiStatusPill || !drawAiJsonInput) return;
+    const raw = drawAiJsonInput.value.trim();
+    if (!raw) { drawAiStatusPill.textContent = 'Prêt'; return; }
+    const res = window.OsmiumDraw?.parseAiDrawPayload?.(raw);
+    drawAiStatusPill.textContent = res?.ok ? `${res.elements.length} élément${res.elements.length > 1 ? 's' : ''} détecté${res.elements.length > 1 ? 's' : ''}` : 'JSON invalide';
+  }
+
+  function openDrawAiModal() {
+    if (!drawAiModal) return;
+    setDrawAiTab('prompt');
+    drawAiModal.classList.remove('is-closing');
+    drawAiModal.classList.add('open');
+    setTimeout(() => drawAiBriefInput?.focus(), 40);
+  }
+
+  document.getElementById('btnDrawAiGen')?.addEventListener('click', openDrawAiModal);
+  document.querySelectorAll('#drawAiTabs .seg-btn').forEach(b => b.addEventListener('click', () => setDrawAiTab(b.dataset.aiTab)));
+  drawAiBriefInput?.addEventListener('input', refreshDrawAiPrompt);
+  drawAiJsonInput?.addEventListener('input', refreshDrawAiJsonStatus);
+  document.getElementById('btnDrawAiGoImport')?.addEventListener('click', () => setDrawAiTab('import'));
+  document.getElementById('btnDrawAiClose1')?.addEventListener('click', () => closeOverlay(drawAiModal));
+  document.getElementById('btnDrawAiClose2')?.addEventListener('click', () => closeOverlay(drawAiModal));
+  drawAiModal?.addEventListener('click', (e) => { if (e.target === drawAiModal) closeOverlay(drawAiModal); });
+
+  document.getElementById('btnDrawAiCopyPrompt')?.addEventListener('click', async () => {
+    refreshDrawAiPrompt();
+    try {
+      await navigator.clipboard.writeText(drawAiPromptPreview.value);
+      playSound('save');
+      showToast('Prompt copié — collez-le dans ChatGPT, Claude ou Gemini !');
+    } catch {
+      drawAiPromptPreview?.select();
+      document.execCommand('copy');
+      showToast('Prompt copié');
+    }
+    setDrawAiTab('import');
+  });
+
+  const handleDrawAiApply = (mode) => {
+    const res = window.OsmiumDraw?.parseAiDrawPayload?.(drawAiJsonInput?.value || '');
+    if (!res?.ok) {
+      playSound('error');
+      showToast(res?.error || 'JSON invalide');
+      return;
+    }
+    window.OsmiumDraw?.applyAiDrawPayload?.(res, mode);
+    closeOverlay(drawAiModal);
+  };
+  document.getElementById('btnDrawAiAppend')?.addEventListener('click', () => handleDrawAiApply('append'));
+  document.getElementById('btnDrawAiReplace')?.addEventListener('click', () => handleDrawAiApply('replace'));
+
   document.getElementById('btnHubAiExport')?.addEventListener('click', () => {
     openAiExportModal({ scope: activeFolderId ? 'folder' : 'all', targetFolderId: activeFolderId });
   });
@@ -7113,6 +7189,7 @@
     else if (inDraw && window.OsmiumDraw?.handleKeydown?.(e)) { return; }
     else if (e.key === 'Escape') {
       closeOverlay(spotlightModal);
+      closeOverlay(drawAiModal);
       closeOverlay(aiExportModal);
       closeOverlay(lockModal);
       closeOverlay(renameModal);
