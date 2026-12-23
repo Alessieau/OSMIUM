@@ -2042,6 +2042,21 @@
       }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return true; }
       if (e.key === 'Escape') { selectedIds.clear(); render(); return true; }
+      if (selectedIds.size && !readOnly && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        getSelectedElements().forEach(el => {
+          if (typeof el.x === 'number') el.x += dx;
+          if (typeof el.y === 'number') el.y += dy;
+          if (Array.isArray(el.points)) el.points = el.points.map(([px, py]) => [px + dx, py + dy]);
+        });
+        pushUndo();
+        render();
+        markDirty();
+        return true;
+      }
       const toolMap = { v: 'select', h: 'pan', p: 'pen', m: 'marker', e: 'eraser', r: 'rect', o: 'ellipse', d: 'diamond', l: 'line', a: 'arrow', t: 'text', n: 'sticky' };
       if (toolMap[k]) { e.preventDefault(); setTool(toolMap[k]); return true; }
       if (k === 'i') { e.preventDefault(); host?.triggerImagePicker?.('draw'); return true; }
