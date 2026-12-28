@@ -1248,6 +1248,15 @@
         return;
       }
 
+      if (e.key === 'F2' && !isReadOnly) {
+        e.preventDefault();
+        if (formulaInput) {
+          formulaInput.focus();
+          formulaInput.setSelectionRange?.(formulaInput.value.length, formulaInput.value.length);
+        }
+        return;
+      }
+
       let nr = pos.r, nc = pos.c;
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); nr = Math.min(sh.rows || 35, pos.r + 1); }
       else if (e.key === 'Tab') { e.preventDefault(); nc = Math.min((sh.cols || 16) - 1, Math.max(0, pos.c + (e.shiftKey ? -1 : 1))); }
@@ -1299,15 +1308,29 @@
 
     formulaInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
+        e.preventDefault();
         suggestBox.classList.remove('open');
         const sh = ensureWorkbook(activeWorkbook);
         pushUndo();
         if (formulaInput.value.trim() === '') delete sh.cells[anchorCell];
         else sh.cells[anchorCell] = formulaInput.value;
+        const p = parseRef(anchorCell);
+        if (p) {
+          const nextRow = e.shiftKey ? Math.max(1, p.r - 1) : Math.min(sh.rows || 35, p.r + 1);
+          anchorCell = idxToCol(p.c) + nextRow;
+          endCell = anchorCell;
+        }
         activeWorkbook.updatedAt = Date.now();
         host.save();
         renderAll();
         host.playSound('script');
+        const nextTd = table.querySelector(`td[data-ref="${anchorCell}"]`);
+        nextTd?.focus();
+      } else if (e.key === 'Escape') {
+        suggestBox.classList.remove('open');
+        const sh = ensureWorkbook(activeWorkbook);
+        formulaInput.value = sh.cells[anchorCell] || '';
+        table.querySelector(`td[data-ref="${anchorCell}"]`)?.focus();
       }
     });
 
