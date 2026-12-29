@@ -7226,6 +7226,12 @@
     } else if (e.ctrlKey && key === 'y' && inWrite && inWritePage) {
       e.preventDefault();
       performRedo();
+    } else if (e.ctrlKey && e.shiftKey && key === 'h' && inWrite && inWritePage && !inCodePre) {
+      e.preventDefault();
+      document.execCommand('hiliteColor', false, 'rgba(250, 204, 21, 0.34)');
+      updateWriteToolbarState();
+      pushHistorySnapshot(true);
+      playSound('script');
     } else if (e.ctrlKey && e.shiftKey && key === 's' && inWrite && inWritePage && !inCodePre) {
       e.preventDefault(); document.execCommand('strikeThrough'); updateWriteToolbarState(); pushHistorySnapshot(true);
     } else if (e.ctrlKey && e.shiftKey && key === 'l' && inWrite && inWritePage && !inCodePre) {
