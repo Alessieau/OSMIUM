@@ -843,6 +843,11 @@
     document.getElementById('badgeSlide').textContent = items.filter(i => i.type === 'slide').length;
     const badgeDrawEl = document.getElementById('badgeDraw');
     if (badgeDrawEl) badgeDrawEl.textContent = items.filter(i => i.type === 'draw').length;
+    document.querySelectorAll('#hubFilterBar .seg-btn').forEach(btn => {
+      const f = btn.dataset.filter;
+      const cnt = f === 'all' ? items.length : f === 'pinned' ? items.filter(i => i.pinned).length : items.filter(i => i.type === f).length;
+      btn.title = `${cnt} document${cnt > 1 ? 's' : ''}`;
+    });
 
     const folderMap = new Map(folders.map(f => [f.id, f]));
     const countByFolder = {};
@@ -7185,6 +7190,7 @@
     const key = e.key.toLowerCase();
 
     if (e.ctrlKey && e.shiftKey && key === 'k' && inWrite && inWritePage) { e.preventDefault(); openLinkModal(); }
+    else if (e.ctrlKey && e.shiftKey && key === 'n') { e.preventDefault(); createItem('write'); showToast('Nouveau document Write créé'); }
     else if (e.ctrlKey && key === 'k') { e.preventDefault(); openSpotlight(); }
     else if (inDraw && window.OsmiumDraw?.handleKeydown?.(e)) { return; }
     else if (e.key === 'Escape') {
